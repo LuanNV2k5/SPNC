@@ -46,7 +46,8 @@ def test_client_batch_is_accepted_and_a_resend_is_a_duplicate(db, world):
     batch = _batch(w, sid)
     n = len(batch["events"])
     assert {e["event_type"] for e in batch["events"]} == {
-        "PROBLEM_OPENED", "EDITOR_CHANGED", "SESSION_CHECKPOINT", "RUN_REQUESTED", "RUN_COMPLETED"}
+        "PROBLEM_OPENED", "STUDENT_IO_DESCRIPTION_SAVED", "EDITOR_CHANGED",
+        "SESSION_CHECKPOINT", "RUN_REQUESTED", "RUN_COMPLETED"}
 
     url = f"/api/v1/my/coding-sessions/{sid}/trace-events/batch"
     r = client.post(url, json=batch, headers=w["h_s"])
@@ -74,7 +75,7 @@ def test_changed_payload_under_a_sent_sequence_is_a_conflict(db, world):
     batch = _batch(w, sid)
     url = f"/api/v1/my/coding-sessions/{sid}/trace-events/batch"
     assert client.post(url, json=batch, headers=w["h_s"]).status_code == 200
-    batch["events"][1]["payload"]["text"] = "changed"
+    batch["events"][2]["payload"]["text"] = "changed"
     r = client.post(url, json=batch, headers=w["h_s"])
     assert r.status_code == 409, r.text
     assert r.json()["error_code"] == "TRACE_SEQUENCE_CONFLICT" and r.json()["request_id"]
