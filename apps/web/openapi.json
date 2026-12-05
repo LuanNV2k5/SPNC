@@ -2888,11 +2888,6 @@
       },
       "ProblemCreateRequest": {
         "properties": {
-          "require_io_explanation": {
-            "default": false,
-            "title": "Require Io Explanation",
-            "type": "boolean"
-          },
           "constraints": {
             "anyOf": [
               {
@@ -2945,6 +2940,11 @@
               }
             ],
             "title": "Output Format"
+          },
+          "require_io_explanation": {
+            "default": false,
+            "title": "Require Io Explanation",
+            "type": "boolean"
           },
           "supported_languages": {
             "default": [
@@ -3012,11 +3012,6 @@
       },
       "ProblemResponse": {
         "properties": {
-          "require_io_explanation": {
-            "default": false,
-            "title": "Require Io Explanation",
-            "type": "boolean"
-          },
           "constraints": {
             "anyOf": [
               {
@@ -3096,6 +3091,11 @@
             "title": "Owner Id",
             "type": "string"
           },
+          "require_io_explanation": {
+            "default": false,
+            "title": "Require Io Explanation",
+            "type": "boolean"
+          },
           "supported_languages": {
             "items": {
               "type": "string"
@@ -3138,17 +3138,6 @@
       },
       "ProblemUpdateRequest": {
         "properties": {
-          "require_io_explanation": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Require Io Explanation"
-          },
           "constraints": {
             "anyOf": [
               {
@@ -3214,6 +3203,17 @@
               }
             ],
             "title": "Output Format"
+          },
+          "require_io_explanation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Io Explanation"
           },
           "supported_languages": {
             "anyOf": [
@@ -3679,16 +3679,6 @@
       },
       "SessionResponse": {
         "properties": {
-          "student_input_description": {
-            "default": "",
-            "title": "Student Input Description",
-            "type": "string"
-          },
-          "student_output_description": {
-            "default": "",
-            "title": "Student Output Description",
-            "type": "string"
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3795,6 +3785,16 @@
           "student_id": {
             "format": "uuid",
             "title": "Student Id",
+            "type": "string"
+          },
+          "student_input_description": {
+            "default": "",
+            "title": "Student Input Description",
+            "type": "string"
+          },
+          "student_output_description": {
+            "default": "",
+            "title": "Student Output Description",
             "type": "string"
           },
           "termination_source": {
@@ -4280,11 +4280,6 @@
       },
       "StudentExamProblemResponse": {
         "properties": {
-          "require_io_explanation": {
-            "default": false,
-            "title": "Require Io Explanation",
-            "type": "boolean"
-          },
           "constraints": {
             "anyOf": [
               {
@@ -4338,6 +4333,11 @@
               }
             ],
             "title": "Output Format"
+          },
+          "require_io_explanation": {
+            "default": false,
+            "title": "Require Io Explanation",
+            "type": "boolean"
           },
           "samples": {
             "items": {

@@ -2676,11 +2676,6 @@ export interface components {
         };
         /** ProblemCreateRequest */
         ProblemCreateRequest: {
-            /**
-             * Require Io Explanation
-             * @default false
-             */
-            require_io_explanation: boolean;
             /** Constraints */
             constraints?: string | null;
             /** Description */
@@ -2696,6 +2691,11 @@ export interface components {
             memory_limit_mb: number;
             /** Output Format */
             output_format?: string | null;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /**
              * Supported Languages
              * @default [
@@ -2730,11 +2730,6 @@ export interface components {
         };
         /** ProblemResponse */
         ProblemResponse: {
-            /**
-             * Require Io Explanation
-             * @default false
-             */
-            require_io_explanation: boolean;
             /** Constraints */
             constraints?: string | null;
             /**
@@ -2764,6 +2759,11 @@ export interface components {
              * Format: uuid
              */
             owner_id: string;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /** Supported Languages */
             supported_languages: string[];
             /** Time Limit Ms */
@@ -2780,8 +2780,6 @@ export interface components {
         };
         /** ProblemUpdateRequest */
         ProblemUpdateRequest: {
-            /** Require Io Explanation */
-            require_io_explanation?: boolean | null;
             /** Constraints */
             constraints?: string | null;
             /** Description */
@@ -2794,6 +2792,8 @@ export interface components {
             memory_limit_mb?: number | null;
             /** Output Format */
             output_format?: string | null;
+            /** Require Io Explanation */
+            require_io_explanation?: boolean | null;
             /** Supported Languages */
             supported_languages?: string[] | null;
             /** Time Limit Ms */
@@ -2980,16 +2980,6 @@ export interface components {
         /** SessionResponse */
         SessionResponse: {
             /**
-             * Student Input Description
-             * @default
-             */
-            student_input_description: string;
-            /**
-             * Student Output Description
-             * @default
-             */
-            student_output_description: string;
-            /**
              * Created At
              * Format: date-time
              */
@@ -3032,6 +3022,16 @@ export interface components {
              * Format: uuid
              */
             student_id: string;
+            /**
+             * Student Input Description
+             * @default
+             */
+            student_input_description: string;
+            /**
+             * Student Output Description
+             * @default
+             */
+            student_output_description: string;
             /** Termination Source */
             termination_source: string | null;
             /** Working Time Seconds */
@@ -3256,11 +3256,6 @@ export interface components {
         };
         /** StudentExamProblemResponse */
         StudentExamProblemResponse: {
-            /**
-             * Require Io Explanation
-             * @default false
-             */
-            require_io_explanation: boolean;
             /** Constraints */
             constraints: string | null;
             /** Description */
@@ -3280,6 +3275,11 @@ export interface components {
             order_index: number;
             /** Output Format */
             output_format: string | null;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /** Samples */
             samples: components["schemas"]["ExamSampleCaseResponse"][];
             /** Supported Languages */

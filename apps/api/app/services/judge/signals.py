@@ -1,3 +1,4 @@
+import difflib
 import uuid
 from typing import Optional, List, Tuple, Any
 from datetime import datetime, timezone
@@ -260,6 +261,15 @@ def evaluate_repeated_failure(session: CodingSession, db: Session, through_run: 
     )
 
 _count_loc = count_loc
+
+
+def _code_change_ratio(code1: str, code2: str) -> float:
+    """Return the changed fraction of non-blank lines, independent of LF/CRLF."""
+    lines1 = [line for line in code1.splitlines() if line.strip()]
+    lines2 = [line for line in code2.splitlines() if line.strip()]
+    if not lines1 and not lines2:
+        return 0.0
+    return 1.0 - difflib.SequenceMatcher(None, lines1, lines2).ratio()
 
 def evaluate_loc_anomaly(session: CodingSession, db: Session) -> Optional[AttentionSignal]:
     min_cohort = settings.SIGNAL_LOC_MIN_COHORT_SIZE
