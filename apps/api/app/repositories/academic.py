@@ -141,7 +141,8 @@ def get_problem_by_id(db: Session, problem_id: uuid.UUID) -> Optional[Problem]:
 
 def get_problems_by_owner(
     db: Session, owner_id: uuid.UUID, skip: int = 0, limit: int = 50,
-    difficulty: Optional[str] = None, language: Optional[str] = None, visibility: Optional[str] = None,
+    difficulty: Optional[str] = None, language: Optional[str] = None,
+    visibility: Optional[str] = None, search: Optional[str] = None,
 ) -> Tuple[List[Problem], int]:
     """Owner's bank (REQ-PROB-006); soft-deleted problems are hidden (docs/38 D5)."""
     q = db.query(Problem).filter(Problem.owner_id == owner_id, Problem.deleted_at.is_(None))
@@ -151,8 +152,12 @@ def get_problems_by_owner(
         q = q.filter(Problem.visibility == visibility)
     if language:
         q = q.filter(Problem.supported_languages.contains([language]))
+    if search and search.strip():
+        # Escape LIKE wildcards so the teacher's text is treated as a literal title fragment.
+        fragment = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        q = q.filter(Problem.title.ilike(f"%{fragment}%", escape="\\"))
     total = q.count()
-    items = q.order_by(Problem.created_at.desc()).offset(skip).limit(limit).all()
+    items = q.order_by(Problem.created_at.desc(), Problem.id.desc()).offset(skip).limit(limit).all()
     return items, total
 
 

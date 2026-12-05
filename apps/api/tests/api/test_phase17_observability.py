@@ -82,7 +82,9 @@ def no_redis_runs(monkeypatch):
 
 def _batch(h, sid, items):
     events = [{"sequence_number": n, "event_type": "EDITOR_CHANGED", "client_timestamp": datetime.now(timezone.utc).isoformat(),
-               "payload": payload} for n, payload in items]
+               "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                           "text": payload.get("text", payload.get("k")), "editor_version": str(n),
+                           "input_source": "typing"}} for n, payload in items]
     return client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": events}, headers=h)
 
 
@@ -285,7 +287,8 @@ def test_reconciler_reenqueue_and_queue_depth(world, no_redis_runs, monkeypatch)
     reconciler.reconcile()
     assert metric("run_reenqueue_total", kind="run") == before + 1
     assert run_id in no_redis_runs
-    depth = redis.Redis.from_url(settings.REDIS_URL).llen("judge_queue")
+    r = redis.Redis.from_url(settings.REDIS_URL)
+    depth = r.llen("judge_queue") + r.llen("judge_submissions")
     assert metric("judge_queue_depth") == depth
 
 
@@ -457,7 +460,7 @@ def test_no_secret_or_student_content_in_logs(db, world, no_redis_runs, logs):
     assert _batch(w["h_s"], sid, [(1, {"text": payload + "x"})]).status_code == 409         # conflict path logs too
     snap = _snapshot(w["h_s"], sid, source)
     assert client.put(f"/api/v1/my/coding-sessions/{sid}/scratchpad", json={
-        "content": scratch, "client_timestamp": datetime.now(timezone.utc).isoformat()}, headers=w["h_s"]).status_code == 200
+        "content": scratch, "client_timestamp": datetime.now(timezone.utc).isoformat()}, headers=w["h_s"]).status_code == 404
     assert client.post(f"/api/v1/my/coding-sessions/{sid}/runs", json={"snapshot_id": snap, "input": stdin},
                        headers=w["h_s"]).status_code == 200
 

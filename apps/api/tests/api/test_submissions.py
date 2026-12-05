@@ -96,6 +96,10 @@ def db():
 
 
 class FakeAdapter:
+    def prepare(self, source_code, memory_limit_mb, time_limit_ms):
+        from contextlib import nullcontext
+        return nullcontext(lambda data: self.execute(source_code, data, memory_limit_mb))
+
     """Source code is a tiny program name: SUM adds the input ints, WRONG prints 0, CE fails to compile."""
 
     def __init__(self):

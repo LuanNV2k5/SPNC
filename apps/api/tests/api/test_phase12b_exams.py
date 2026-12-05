@@ -116,9 +116,10 @@ def test_participant_deadline_blocks_every_write(db, world):
         "reason": "RUN", "language": "PYTHON3", "source_code": "late\n", "line_count": 1}, headers=w["h_s"]))
     expect_ended(client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": [{
         "sequence_number": 1, "event_type": "EDITOR_CHANGED", "client_timestamp": datetime.now(timezone.utc).isoformat(),
-        "payload": {}}]}, headers=w["h_s"]))
-    expect_ended(client.put(f"/api/v1/my/coding-sessions/{sid}/scratchpad", json={
-        "content": "notes", "client_timestamp": datetime.now(timezone.utc).isoformat()}, headers=w["h_s"]))
+        "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                    "text": "x", "editor_version": "1", "input_source": "typing"}}]}, headers=w["h_s"]))
+    assert client.put(f"/api/v1/my/coding-sessions/{sid}/scratchpad", json={
+        "content": "notes", "client_timestamp": datetime.now(timezone.utc).isoformat()}, headers=w["h_s"]).status_code == 404
     expect_ended(client.post(f"/api/v1/my/exams/{eid}/finalize", headers=w["h_s"]))
     r = client.post(f"/api/v1/my/coding-sessions/{sid}/runs", json={"snapshot_id": snap}, headers=w["h_s"])
     assert r.status_code == 403

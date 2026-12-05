@@ -6,8 +6,11 @@ export type ClientEventType =
   | "EDITOR_CHANGED"
   | "SNAPSHOT_CREATED"
   | "RUN_REQUESTED"
+  | "RUN_CLICKED"
+  | "RUN_REQUEST_FAILED"
   | "RUN_COMPLETED"
-  | "SESSION_CHECKPOINT";
+  | "SESSION_CHECKPOINT"
+  | "STUDENT_IO_DESCRIPTION_SAVED";
 
 export type Payload = Readonly<Record<string, unknown>>;
 

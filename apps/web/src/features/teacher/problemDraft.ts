@@ -10,6 +10,7 @@ export interface ProblemDraft {
   constraints: string;
   inputFormat: string;
   outputFormat: string;
+  requireIoExplanation: boolean;
   difficulty: Difficulty;
   visibility: Visibility;
   timeLimitMs: number;
@@ -23,6 +24,7 @@ export const emptyProblemDraft = (): ProblemDraft => ({
   constraints: "",
   inputFormat: "",
   outputFormat: "",
+  requireIoExplanation: false,
   difficulty: "",
   visibility: "PRIVATE",
   timeLimitMs: 1000,
@@ -37,6 +39,7 @@ export function draftFromProblem(problem: Schemas["ProblemResponse"]): ProblemDr
     constraints: problem.constraints ?? "",
     inputFormat: problem.input_format ?? "",
     outputFormat: problem.output_format ?? "",
+    requireIoExplanation: problem.require_io_explanation ?? false,
     difficulty: (problem.difficulty ?? "") as Difficulty,
     visibility: problem.visibility as Visibility,
     timeLimitMs: problem.time_limit_ms,
@@ -62,6 +65,7 @@ export function problemBody(draft: ProblemDraft): Schemas["ProblemCreateRequest"
     constraints: draft.constraints.trim() || null,
     input_format: draft.inputFormat.trim() || null,
     output_format: draft.outputFormat.trim() || null,
+    require_io_explanation: draft.requireIoExplanation,
     difficulty: draft.difficulty || null,
     visibility: draft.visibility,
     time_limit_ms: draft.timeLimitMs,

@@ -1,4 +1,4 @@
-import { Alert, Button, Code, Group, List, Text } from "@mantine/core";
+import { Button } from "../components/ui/button";
 import { useState } from "react";
 import { toApiError } from "../api/errors";
 import { errorText, t } from "../i18n/vi";
@@ -18,30 +18,31 @@ export function ErrorAlert({ error, title }: { error: unknown; title?: string })
     void navigator.clipboard?.writeText(e.requestId).then(() => setCopied(true));
   };
   return (
-    <Alert color="red" title={title ?? t.error.title} data-testid="error-alert" data-error-code={e.errorCode}>
-      <Text size="sm">{errorText(e.errorCode, e.message)}</Text>
+    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900" data-testid="error-alert" data-error-code={e.errorCode}>
+      <p className="mb-1 font-semibold">{title ?? t.error.title}</p>
+      <p>{errorText(e.errorCode, e.message)}</p>
       {fields.length > 0 && (
-        <List size="sm" mt="xs">
+        <ul className="mt-2 list-disc pl-5">
           {fields.map((f, i) => (
-            <List.Item key={i}>
+            <li key={i}>
               {(f.loc ?? []).slice(1).join(".")}: {f.msg}
-            </List.Item>
+            </li>
           ))}
-        </List>
+        </ul>
       )}
-      <Group gap="xs" mt="xs">
-        <Code>{e.errorCode}</Code>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <code className="rounded bg-red-100 px-1.5 py-0.5">{e.errorCode}</code>
         {e.requestId && (
           <>
-            <Text size="xs" c="dimmed">
-              {t.error.requestId}: <Code data-testid="request-id">{e.requestId}</Code>
-            </Text>
-            <Button size="compact-xs" variant="subtle" onClick={copy}>
+            <span className="text-xs text-red-700">
+              {t.error.requestId}: <code data-testid="request-id">{e.requestId}</code>
+            </span>
+            <Button type="button" size="sm" variant="ghost" onClick={copy}>
               {copied ? t.error.copied : t.error.copy}
             </Button>
           </>
         )}
-      </Group>
-    </Alert>
+      </div>
+    </div>
   );
 }

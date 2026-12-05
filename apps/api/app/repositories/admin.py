@@ -1,7 +1,7 @@
 ﻿import uuid
 from typing import List, Tuple
-from sqlalchemy.orm import Session
-from sqlalchemy import func, text
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, or_, text
 from app.models.user import User, AuditLog, RoleEnum, AccountStatus
 from app.models.class_org import Class, ClassMembership
 from app.models.exam import Exam
@@ -17,9 +17,14 @@ def get_users_paginated(db: Session, skip: int = 0, limit: int = 50) -> Tuple[Li
     users = db.query(User).order_by(User.created_at.desc()).offset(skip).limit(limit).all()
     return users, total
 
-def get_classes_paginated(db: Session, skip: int = 0, limit: int = 50) -> Tuple[List[Class], int]:
-    total = db.query(func.count(Class.id)).scalar()
-    classes = db.query(Class).order_by(Class.created_at.desc()).offset(skip).limit(limit).all()
+def get_classes_paginated(db: Session, skip: int = 0, limit: int = 50, search: str = None) -> Tuple[List[Class], int]:
+    query = db.query(Class).join(User, User.id == Class.owner_id)
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(or_(Class.name.ilike(term), Class.academic_year.ilike(term),
+                                 User.full_name.ilike(term), User.username.ilike(term)))
+    total = query.with_entities(func.count(Class.id)).scalar() or 0
+    classes = query.options(joinedload(Class.owner)).order_by(Class.created_at.desc()).offset(skip).limit(limit).all()
     return classes, total
 
 def get_exams_paginated(db: Session, skip: int = 0, limit: int = 50) -> Tuple[List[Exam], int]:
@@ -29,7 +34,7 @@ def get_exams_paginated(db: Session, skip: int = 0, limit: int = 50) -> Tuple[Li
 
 def get_audit_logs_paginated(db: Session, skip: int = 0, limit: int = 50) -> Tuple[List[AuditLog], int]:
     total = db.query(func.count(AuditLog.id)).scalar()
-    logs = db.query(AuditLog).order_by(AuditLog.timestamp.desc()).offset(skip).limit(limit).all()
+    logs = db.query(AuditLog).options(joinedload(AuditLog.actor)).order_by(AuditLog.timestamp.desc()).offset(skip).limit(limit).all()
     return logs, total
 
 def get_dashboard_summary(db: Session) -> dict:

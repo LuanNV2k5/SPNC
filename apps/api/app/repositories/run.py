@@ -58,7 +58,7 @@ class RunRepository:
         db.commit()
         return self.get(db, run_id)
 
-    def write_result(self, db: Session, run_id: uuid.UUID, execution_generation: int, status: RunStatus, verdict: str, time_ms: int, memory_kb: int, testcase_results: dict) -> bool:
+    def write_result(self, db: Session, run_id: uuid.UUID, execution_generation: int, status: RunStatus, verdict: str, time_ms: Optional[int], memory_kb: Optional[int], testcase_results: dict) -> bool:
         """
         Atomic write of the execution result using execution_generation fencing.
         """

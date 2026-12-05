@@ -134,7 +134,8 @@ def _purge_batch(db: Session, cutoff: datetime, days: int, now: datetime, batch_
     ).all())
     counts["code_snapshots"] = len(keys)
     db.execute(update(CodingSession).where(CodingSession.id.in_(session_ids))
-               .values(trace_purged_at=now).execution_options(synchronize_session=False))
+               .values(trace_purged_at=now, student_input_description="", student_output_description="")
+               .execution_options(synchronize_session=False))
     db.add(AuditLog(actor_id=None, action="RETENTION_PURGE", target_type="CODING_SESSION_BATCH",
                     target_id=str(len(session_ids)),
                     metadata_payload={"retention_days": days, "cutoff": cutoff.isoformat(), **counts,

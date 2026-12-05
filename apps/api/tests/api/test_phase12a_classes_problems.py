@@ -146,6 +146,22 @@ def test_problem_bank_filters(world):
         assert client.get(f"/api/v1/problems?{bad}", headers=w["h_t"]).status_code == 422
 
 
+def test_problem_bank_title_search_is_paged_owner_scoped_and_literal(db, world):
+    w = world
+    target = _problem(w["h_t"], title="Unique_Archive%Target")
+    for index in range(21):
+        _problem(w["h_t"], title=f"Filler {index}")
+    _make_user(db, "other_problem_teacher", "TEACHER")
+    _problem(_auth("other_problem_teacher"), title="Unique_Archive%Target other")
+
+    response = client.get("/api/v1/problems", params={"page": 1, "size": 20, "search": "unique_archive%target"}, headers=w["h_t"])
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == 1
+    assert [item["id"] for item in response.json()["items"]] == [target["id"]]
+    assert client.get("/api/v1/problems", params={"search": "Unique_Archive%Target"}, headers=w["h_s"]).status_code == 403
+    assert client.get("/api/v1/problems", params={"search": "Unique_Archive%Target"}, headers=_auth("other_problem_teacher")).json()["total"] == 1
+
+
 # ---------------------------------------------------------------------------
 # AC-12-04 / 05 — lock and soft delete
 # ---------------------------------------------------------------------------

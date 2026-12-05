@@ -1,17 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as auth from "../../api/auth";
+import { ApiError } from "../../api/errors";
 import { api, call, type Schemas } from "../../api/client";
 import { getTraceStore } from "../practice/traceStore";
 
 export type User = Schemas["UserResponse"];
 
 interface AuthState {
-  status: "loading" | "anonymous" | "authenticated";
+  status: "loading" | "anonymous" | "authenticated" | "unavailable";
   user: User | null;
   login(username: string, password: string): Promise<User>;
   /** Re-reads /auth/me (after a password change). */
   reload(): Promise<User | null>;
+  restore(): Promise<void>;
   /** Number of unsent trace events of this user (warned about before logout). */
   pendingTrace(): Promise<number>;
   logout(): Promise<void>;
@@ -32,26 +34,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(me);
       setStatus("authenticated");
       return me;
-    } catch {
+    } catch (error) {
       setUser(null);
-      setStatus("anonymous");
+      const temporary = error instanceof ApiError && (error.status === null || error.status === 408 || error.status === 429 || error.status >= 500);
+      setStatus(temporary && auth.hasRefreshToken() ? "unavailable" : "anonymous");
       return null;
     }
   }, []);
 
-  useEffect(() => {
-    // Reload of the page: the access token is gone, the refresh token may remain
+  const restore = useCallback(async () => {
     if (!auth.hasRefreshToken()) {
       setStatus("anonymous");
-    } else {
-      auth.refreshAccessToken().then(
-        (ok) => {
-          if (ok) void reload();
-          else setStatus("anonymous");
-        },
-        () => setStatus("anonymous"),
-      );
+      return;
     }
+    setStatus("loading");
+    try {
+      if (await auth.refreshAccessToken()) await reload();
+      else setStatus(auth.hasRefreshToken() ? "unavailable" : "anonymous");
+    } catch {
+      setStatus(auth.hasRefreshToken() ? "unavailable" : "anonymous");
+    }
+  }, [reload]);
+
+  useEffect(() => {
+    // Reload of the page: the access token is gone, the refresh token may remain
+    void restore();
     return auth.onAuthChange((loggedIn) => {
       if (!loggedIn) {
         setUser(null);
@@ -59,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.clear();
       }
     });
-  }, [reload, queryClient]);
+  }, [restore, queryClient]);
 
   const login = useCallback(async (username: string, password: string) => {
     await auth.login(username, password);
@@ -82,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
   }, [user, queryClient]);
 
-  const value = useMemo<AuthState>(() => ({ status, user, login, reload, pendingTrace, logout }), [status, user, login, reload, pendingTrace, logout]);
+  const value = useMemo<AuthState>(() => ({ status, user, login, reload, restore, pendingTrace, logout }), [status, user, login, reload, restore, pendingTrace, logout]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

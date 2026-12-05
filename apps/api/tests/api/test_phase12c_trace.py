@@ -19,7 +19,9 @@ from tests.api.test_submissions import (  # noqa: F401  (fixtures are used by na
 
 
 def _batch(h, sid, items):
-    events = [{"sequence_number": n, "event_type": t, "client_timestamp": datetime.now(timezone.utc).isoformat(), "payload": {"n": n}}
+    events = [{"sequence_number": n, "event_type": t, "client_timestamp": datetime.now(timezone.utc).isoformat(),
+               "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                           "text": str(n), "editor_version": str(n), "input_source": "typing"} if t == "EDITOR_CHANGED" else {"n": n}}
               for n, t in items]
     return client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": events}, headers=h)
 

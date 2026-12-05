@@ -11,8 +11,17 @@
     },
     {
       "sequence_number": 2,
-      "event_type": "EDITOR_CHANGED",
+      "event_type": "STUDENT_IO_DESCRIPTION_SAVED",
       "client_timestamp": "2026-10-30T08:00:01.000Z",
+      "payload": {
+        "input_description": "Hai số nguyên trên một dòng.",
+        "output_description": "In tổng của hai số."
+      }
+    },
+    {
+      "sequence_number": 3,
+      "event_type": "EDITOR_CHANGED",
+      "client_timestamp": "2026-10-30T08:00:02.000Z",
       "payload": {
         "operation_type": "INSERT",
         "range_offset": 0,
@@ -23,9 +32,9 @@
       }
     },
     {
-      "sequence_number": 3,
+      "sequence_number": 4,
       "event_type": "EDITOR_CHANGED",
-      "client_timestamp": "2026-10-30T08:00:02.000Z",
+      "client_timestamp": "2026-10-30T08:00:03.000Z",
       "payload": {
         "operation_type": "REPLACE",
         "range_offset": 6,
@@ -36,9 +45,9 @@
       }
     },
     {
-      "sequence_number": 4,
+      "sequence_number": 5,
       "event_type": "EDITOR_CHANGED",
-      "client_timestamp": "2026-10-30T08:00:03.000Z",
+      "client_timestamp": "2026-10-30T08:00:04.000Z",
       "payload": {
         "operation_type": "DELETE",
         "range_offset": 12,
@@ -49,9 +58,9 @@
       }
     },
     {
-      "sequence_number": 5,
+      "sequence_number": 6,
       "event_type": "EDITOR_CHANGED",
-      "client_timestamp": "2026-10-30T08:00:04.000Z",
+      "client_timestamp": "2026-10-30T08:00:05.000Z",
       "payload": {
         "operation_type": "INSERT",
         "range_offset": 0,
@@ -62,17 +71,17 @@
       }
     },
     {
-      "sequence_number": 6,
+      "sequence_number": 7,
       "event_type": "SESSION_CHECKPOINT",
-      "client_timestamp": "2026-10-30T08:00:05.000Z",
+      "client_timestamp": "2026-10-30T08:00:06.000Z",
       "payload": {
         "code_snapshot_id": "{{CHECKPOINT_SNAPSHOT_ID}}"
       }
     },
     {
-      "sequence_number": 7,
+      "sequence_number": 8,
       "event_type": "RUN_REQUESTED",
-      "client_timestamp": "2026-10-30T08:00:06.000Z",
+      "client_timestamp": "2026-10-30T08:00:07.000Z",
       "payload": {
         "code_snapshot_id": "{{RUN_SNAPSHOT_ID}}",
         "run_id": "{{RUN_ID}}",
@@ -80,9 +89,9 @@
       }
     },
     {
-      "sequence_number": 8,
+      "sequence_number": 9,
       "event_type": "RUN_COMPLETED",
-      "client_timestamp": "2026-10-30T08:00:07.000Z",
+      "client_timestamp": "2026-10-30T08:00:08.000Z",
       "payload": {
         "run_id": "{{RUN_ID}}",
         "code_snapshot_id": "{{RUN_SNAPSHOT_ID}}",

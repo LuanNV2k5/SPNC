@@ -2,14 +2,14 @@
 
 Pure logic over an adapter: no database access, so it is unit-testable with a fake adapter.
 """
-from typing import Any, Dict, List, Optional, Protocol
+from typing import Any, Dict, List, Optional, Protocol, ContextManager, Callable
 
 from app.core.config import settings
 from app.models.run_submit import RunVerdict
 
 
 class _Adapter(Protocol):
-    def execute(self, source_code: str, input_data: Optional[str], memory_limit_mb: Optional[int] = None) -> Dict[str, Any]: ...
+    def prepare(self, source_code: str, memory_limit_mb: int, time_limit_ms: int) -> ContextManager[Callable[[Optional[str]], Dict[str, Any]]]: ...
 
 
 def normalize_output(text: Optional[str]) -> str:
@@ -33,9 +33,7 @@ def _case_verdict(raw: Dict[str, Any], expected_output: str, time_limit_ms: int)
     verdict = RunVerdict(raw["verdict"])
     if verdict != RunVerdict.ACCEPTED:
         return verdict
-    # Measured time includes interpreter start inside the container; JUDGE_STARTUP_ALLOWANCE_MS offsets it
-    measured = max(0, int(raw.get("time_ms") or 0) - settings.JUDGE_STARTUP_ALLOWANCE_MS)
-    if measured > time_limit_ms:
+    if (raw.get("time_ms") or 0) > time_limit_ms:
         return RunVerdict.TIME_LIMIT_EXCEEDED
     if normalize_output(raw.get("stdout")) != normalize_output(expected_output):
         return RunVerdict.WRONG_ANSWER
@@ -56,37 +54,38 @@ def grade(adapter: _Adapter, source_code: str, test_cases: List[Any], score_base
     compile_error_message = None
     passed_weight = total_weight = passed_count = 0
 
-    for tc in cases:
-        raw = adapter.execute(source_code, tc.input_data, memory_limit_mb=limits["memory_limit_mb"])
-        if RunVerdict(raw["verdict"]) == RunVerdict.COMPILE_ERROR:
-            # D4: compilation failure ends grading; no further cases run
-            compile_error_message = raw.get("compile_error_message")
-            first_failure = RunVerdict.COMPILE_ERROR
-            results = []
-            passed_weight = passed_count = 0
-            total_weight = sum(c.score_weight for c in cases)
-            break
-        verdict = _case_verdict(raw, tc.expected_output, limits["time_limit_ms"])
-        if verdict == RunVerdict.INTERNAL_ERROR:
-            internal_error = True
-        passed = verdict == RunVerdict.ACCEPTED
-        is_sample = not tc.is_hidden
-        entry = {
-            "testcase_id": str(tc.id), "order_index": tc.order_index, "is_sample": is_sample,
-            "verdict": verdict.value, "passed": passed,
-            "execution_time_ms": int(raw.get("time_ms") or 0), "memory_used_kb": int(raw.get("memory_kb") or 0),
-        }
-        if is_sample:
-            # D7: only sample I/O is ever stored; hidden input/expected/output never leave the judge
-            entry.update({"input": tc.input_data, "expected_output": tc.expected_output,
-                          "stdout": raw.get("stdout", ""), "stderr": raw.get("stderr", "")})
-        results.append(entry)
-        total_weight += tc.score_weight
-        if passed:
-            passed_weight += tc.score_weight
-            passed_count += 1
-        elif first_failure is None:
-            first_failure = verdict
+    with adapter.prepare(source_code, **limits) as run:
+        for tc in cases:
+            raw = run(tc.input_data)
+            if RunVerdict(raw["verdict"]) == RunVerdict.COMPILE_ERROR:
+                # D4: compilation failure ends grading; no further cases run
+                compile_error_message = raw.get("compile_error_message")
+                first_failure = RunVerdict.COMPILE_ERROR
+                results = []
+                passed_weight = passed_count = 0
+                total_weight = sum(c.score_weight for c in cases)
+                break
+            verdict = _case_verdict(raw, tc.expected_output, limits["time_limit_ms"])
+            if verdict == RunVerdict.INTERNAL_ERROR:
+                internal_error = True
+            passed = verdict == RunVerdict.ACCEPTED
+            is_sample = not tc.is_hidden
+            entry = {
+                "testcase_id": str(tc.id), "order_index": tc.order_index, "is_sample": is_sample,
+                "verdict": verdict.value, "passed": passed,
+                "execution_time_ms": raw.get("time_ms"), "memory_used_kb": raw.get("memory_kb"),
+            }
+            if is_sample:
+                # D7: only sample I/O is ever stored; hidden input/expected/output never leave the judge
+                entry.update({"input": tc.input_data, "expected_output": tc.expected_output,
+                              "stdout": raw.get("stdout", ""), "stderr": raw.get("stderr", "")})
+            results.append(entry)
+            total_weight += tc.score_weight
+            if passed:
+                passed_weight += tc.score_weight
+                passed_count += 1
+            elif first_failure is None:
+                first_failure = verdict
 
     if internal_error:
         overall = RunVerdict.INTERNAL_ERROR

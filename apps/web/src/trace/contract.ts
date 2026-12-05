@@ -18,6 +18,7 @@ export function contractEvents(): TraceEvent[] {
   const runSnap = "{{RUN_SNAPSHOT_ID}}";
   const items: [ClientEventType, Record<string, unknown>][] = [
     ["PROBLEM_OPENED", problemOpenedPayload("{{PROBLEM_ID}}", "PYTHON3")],
+    ["STUDENT_IO_DESCRIPTION_SAVED", { input_description: "Hai số nguyên trên một dòng.", output_description: "In tổng của hai số." }],
     ...editorChangedPayloads([{ rangeOffset: 0, rangeLength: 0, text: "print(1)" }], 2, "typing").map((p) => ["EDITOR_CHANGED", p] as [ClientEventType, Record<string, unknown>]),
     ...editorChangedPayloads([{ rangeOffset: 6, rangeLength: 1, text: "40 + 2" }], 3, "paste").map((p) => ["EDITOR_CHANGED", p] as [ClientEventType, Record<string, unknown>]),
     ...editorChangedPayloads([{ rangeOffset: 0, rangeLength: 0, text: "\n" }, { rangeOffset: 12, rangeLength: 1, text: "" }], 4, "other").map((p) => ["EDITOR_CHANGED", p] as [ClientEventType, Record<string, unknown>]),

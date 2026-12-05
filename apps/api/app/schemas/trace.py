@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Literal
 from pydantic import BaseModel, Field, ConfigDict
 
 from app.models.trace import TraceEventType, SnapshotReason
@@ -59,6 +59,16 @@ class SnapshotResponse(BaseModel):
     created_at: datetime
     
     model_config = ConfigDict(from_attributes=True)
+
+
+class SnapshotRecoveryResponse(BaseModel):
+    snapshot: SnapshotResponse
+    source_code: str
+
+class SessionRecoveryResponse(BaseModel):
+    source_code: str
+    source: Literal["TRACE", "SNAPSHOT", "EMPTY"]
+    last_sequence_number: int
 
 class ScratchpadRequest(BaseModel):
     content: str = Field(..., max_length=50000, description="Scratchpad content (max 50KB)")

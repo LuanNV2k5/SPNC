@@ -16,22 +16,23 @@ export type ExamProblem = { id: string; exam_id: string; problem_id: string; ord
 /** Every teacher query key starts with "t" so a resync can refetch them all (docs/47 §3.4). */
 export const keys = {
   all: ["t"] as const,
-  classes: () => ["t", "classes"] as const,
+  classes: (page?: number) => page === undefined ? ["t", "classes"] as const : ["t", "classes", page] as const,
   klass: (c: string) => ["t", "class", c] as const,
-  attention: (c: string) => ["t", "attention", c] as const,
-  members: (c: string) => ["t", "members", c] as const,
-  sessions: (c: string, s: string) => ["t", "sessions", c, s] as const,
-  signals: (c: string, s: string) => ["t", "signals", c, s] as const,
+  attention: (c: string, page?: number) => page === undefined ? ["t", "attention", c] as const : ["t", "attention", c, page] as const,
+  members: (c: string, page?: number) => page === undefined ? ["t", "members", c] as const : ["t", "members", c, page] as const,
+  sessions: (c: string, s: string, page?: number) => page === undefined ? ["t", "sessions", c, s] as const : ["t", "sessions", c, s, page] as const,
+  signals: (c: string, s: string, page?: number) => page === undefined ? ["t", "signals", c, s] as const : ["t", "signals", c, s, page] as const,
   timeline: (sessionId: string) => ["t", "timeline", sessionId] as const,
   annotations: (studentId: string) => ["t", "annotations", studentId] as const,
-  exams: () => ["t", "exams"] as const,
+  exams: (page?: number) => page === undefined ? ["t", "exams"] as const : ["t", "exams", page] as const,
   exam: (id: string) => ["t", "exam", id] as const,
   examClasses: (id: string) => ["t", "exam-classes", id] as const,
   examProblems: (id: string) => ["t", "exam-problems", id] as const,
   examObservation: (id: string, page = 1) => ["t", "exam-observation", id, page] as const,
 };
 
-export const listExams = () => call(api.GET("/api/v1/exams", { params: { query: { page: 1, size: 100 } } }));
+export const teacherPageSize = 20;
+export const listExams = (page = 1) => call(api.GET("/api/v1/exams", { params: { query: { page, size: teacherPageSize } } }));
 export const getExam = (exam_id: string) => call(api.GET("/api/v1/exams/{exam_id}", { params: { path: { exam_id } } }));
 export const createExam = (body: Schemas["ExamCreateRequest"]) => call(api.POST("/api/v1/exams", { body }));
 export const updateExam = (exam_id: string, body: Schemas["ExamUpdateRequest"]) => call(api.PATCH("/api/v1/exams/{exam_id}", { params: { path: { exam_id } }, body }));
@@ -47,23 +48,38 @@ export const getExamObservation = (exam_id: string, page = 1) => call(api.GET("/
 
 const cs = (class_id: string, student_id: string) => ({ class_id, student_id });
 
-export const listClasses = () => call(api.GET("/api/v1/classes", { params: { query: { page: 1, size: 100 } } }));
+export const listClasses = (page = 1) => call(api.GET("/api/v1/classes", { params: { query: { page, size: teacherPageSize } } }));
+export const listAllClasses = async () => { const first = await listClasses(1); const items = [...first.items]; for (let page = 2; items.length < first.total; page++) { const next = await listClasses(page); if (!next.items.length) break; items.push(...next.items); } return { ...first, items }; };
 export const getClass = (class_id: string) => call(api.GET("/api/v1/classes/{class_id}", { params: { path: { class_id } } }));
 export const createClass = (name: string, academic_year: string) => call(api.POST("/api/v1/classes", { body: { name, academic_year } }));
+export const updateClass = (class_id: string, body: Schemas["ClassUpdateRequest"]) => call(api.PATCH("/api/v1/classes/{class_id}", { params: { path: { class_id } }, body }));
+export const removeMember = (class_id: string, student_id: string) => call(api.DELETE("/api/v1/classes/{class_id}/members/{student_id}", { params: { path: { class_id, student_id } } }));
 export const rotateInvite = (class_id: string) =>
   call(api.POST("/api/v1/classes/{class_id}/invite-code/rotate", { params: { path: { class_id } } }));
-export const listMembers = (class_id: string) =>
-  call(api.GET("/api/v1/classes/{class_id}/members", { params: { path: { class_id }, query: { page: 1, size: 100 } } }));
-export const listAttention = (class_id: string) =>
-  call(api.GET("/api/v1/classes/{class_id}/attention", { params: { path: { class_id }, query: { page: 1, size: 100 } } }));
+export const listMembers = (class_id: string, page = 1) =>
+  call(api.GET("/api/v1/classes/{class_id}/members", { params: { path: { class_id }, query: { page, size: teacherPageSize } } }));
+export const getMember = (class_id: string, student_id: string) =>
+  call(api.GET("/api/v1/classes/{class_id}/members/{student_id}", { params: { path: { class_id, student_id } } }));
+export const listAttention = (class_id: string, page = 1) =>
+  call(api.GET("/api/v1/classes/{class_id}/attention", { params: { path: { class_id }, query: { page, size: teacherPageSize } } }));
+export const listAllAttention = async (classId: string) => {
+  const first = await listAttention(classId);
+  const items = [...first.items];
+  for (let page = 2; items.length < first.total; page++) {
+    const next = await listAttention(classId, page);
+    if (!next.items.length) break;
+    items.push(...next.items);
+  }
+  return items;
+};
 
-export const listSessions = (class_id: string, student_id: string) =>
-  call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/sessions", { params: { path: cs(class_id, student_id), query: { page: 1, size: 100 } } }));
+export const listSessions = (class_id: string, student_id: string, page = 1) =>
+  call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/sessions", { params: { path: cs(class_id, student_id), query: { page, size: teacherPageSize } } }));
 
-export const listSignals = (class_id: string, student_id: string, filters: { status?: string; signal_type?: string; session_id?: string }) =>
+export const listSignals = (class_id: string, student_id: string, filters: { status?: string; signal_type?: string; session_id?: string }, page = 1) =>
   call(
     api.GET("/api/v1/classes/{class_id}/students/{student_id}/signals", {
-      params: { path: cs(class_id, student_id), query: { page: 1, size: 100, ...filters } },
+      params: { path: cs(class_id, student_id), query: { page, size: teacherPageSize, ...filters } },
     }),
   );
 
@@ -97,8 +113,8 @@ export async function loadTimeline(
 export const getSnapshot = (class_id: string, student_id: string, session_id: string, snapshot_id: string) =>
   call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/sessions/{session_id}/snapshots/{snapshot_id}", { params: { path: { ...cs(class_id, student_id), session_id, snapshot_id } } }));
 
-export const listAnnotations = (student_id: string, session_id?: string) =>
-  call(api.GET("/api/v1/annotations", { params: { query: { student_id, session_id, page: 1, size: 100 } } }));
+export const listAnnotations = (student_id: string, session_id?: string, page = 1) =>
+  call(api.GET("/api/v1/annotations", { params: { query: { student_id, session_id, page, size: teacherPageSize } } }));
 export const createAnnotation = (body: { student_id: string; session_id?: string; signal_id?: string; content: string }) =>
   call(api.POST("/api/v1/annotations", { body }));
 export const updateAnnotation = (annotation_id: string, content: string) =>

@@ -105,3 +105,28 @@ def update_user(db: Session, actor_id: uuid.UUID, user_id: uuid.UUID, role: Opti
     except Exception as e:
         db.rollback()
         raise e
+
+def reset_user_password(db: Session, actor_id: uuid.UUID, user_id: uuid.UUID, temporary_password: str) -> User:
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"error_code": "USER_NOT_FOUND", "message": "User not found"},
+        )
+    if actor_id == user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"error_code": "SELF_PASSWORD_RESET_FORBIDDEN", "message": "Use the change-password screen for your own account"},
+        )
+
+    try:
+        user.password_hash = get_password_hash(temporary_password)
+        user.force_password_change = True
+        db.add(AuditLog(actor_id=actor_id, action="USER_PASSWORD_RESET", target_type="USER", target_id=str(user_id)))
+        # This helper commits the password change, audit event, and session revocations together.
+        auth_repo.revoke_all_user_sessions(db, user_id)
+        db.refresh(user)
+        return user
+    except Exception:
+        db.rollback()
+        raise

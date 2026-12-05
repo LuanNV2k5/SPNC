@@ -26,6 +26,7 @@ API = f"{BASE}/api/v1"
 TEMP_PW = "Temp-Password-123!"
 FINAL_PW = "Final-Password-456!"
 SUM_PY = "a, b = map(int, input().split())\nprint(a + b)\n"
+SUM_CPP = '#include <iostream>\nint main(){ long long a,b; if(!(std::cin>>a>>b)) return 1; std::cout << a+b << "\\n"; return 0; }\n'
 
 
 def _login(username, password):
@@ -86,7 +87,7 @@ def _poll(url, headers, done, timeout=90):
 def problem(people):
     h = _h(people["TEACHER"])
     pid = requests.post(f"{API}/problems", json={"title": "E2E Sum", "description": "a+b", "visibility": "PUBLIC",
-                                                 "supported_languages": ["PYTHON3"]}, headers=h, timeout=10).json()["id"]
+                                                 "supported_languages": ["PYTHON3", "CPP17"]}, headers=h, timeout=10).json()["id"]
     for inp, out, sample in (("1 2\n", "3\n", True), ("40 2\n", "42\n", False)):
         r = requests.post(f"{API}/problems/{pid}/test-cases", json={"input_data": inp, "expected_output": out, "is_sample": sample},
                           headers=h, timeout=10)
@@ -98,11 +99,11 @@ def problem(people):
     return pid
 
 
-def _session_with_snapshot(student_h, pid, code):
-    sid = requests.post(f"{API}/my/practice/sessions", json={"problem_id": pid, "language": "PYTHON3"},
+def _session_with_snapshot(student_h, pid, code, language="PYTHON3"):
+    sid = requests.post(f"{API}/my/practice/sessions", json={"problem_id": pid, "language": language},
                         headers=student_h, timeout=10).json()["id"]
     r = requests.post(f"{API}/my/coding-sessions/{sid}/snapshots", json={
-        "reason": "RUN", "language": "PYTHON3", "source_code": code, "line_count": code.count("\n")}, headers=student_h, timeout=10)
+        "reason": "RUN", "language": language, "source_code": code, "line_count": code.count("\n")}, headers=student_h, timeout=10)
     assert r.status_code == 200, r.text
     return sid, r.json()["id"]
 
@@ -120,6 +121,27 @@ def test_run_is_executed_by_worker_container(people, problem):
 def test_submission_is_judged_by_worker_container(people, problem):
     h = _h(people["STUDENT"])
     sid, snap = _session_with_snapshot(h, problem, SUM_PY)
+    r = requests.post(f"{API}/my/coding-sessions/{sid}/submissions", json={"snapshot_id": snap}, headers=h, timeout=10)
+    assert r.status_code == 201, r.text
+    sub = _poll(f"{API}/my/submissions/{r.json()['id']}", h, lambda b: b["status"] in ("COMPLETED", "FAILED_INTERNAL"))
+    assert sub["status"] == "COMPLETED", sub
+    assert sub["verdict"] == "ACCEPTED" and sub["score"] == 100
+    assert [c["passed"] for c in sub["judge_result"]["testcases"]] == [True, True]
+
+
+def test_cpp17_run_is_executed_by_worker_container(people, problem):
+    h = _h(people["STUDENT"])
+    sid, snap = _session_with_snapshot(h, problem, SUM_CPP, "CPP17")
+    r = requests.post(f"{API}/my/coding-sessions/{sid}/runs", json={"snapshot_id": snap, "input": "20 22\n"}, headers=h, timeout=10)
+    assert r.status_code == 200, r.text
+    run = _poll(f"{API}/my/coding-sessions/{sid}/runs/{r.json()['id']}", h, lambda b: b["status"] in ("COMPLETED", "FAILED_INTERNAL"))
+    assert run["status"] == "COMPLETED", run
+    assert run["verdict"] == "ACCEPTED" and run["testcase_results"]["stdout"].strip() == "42"
+
+
+def test_cpp17_submission_is_judged_by_worker_container(people, problem):
+    h = _h(people["STUDENT"])
+    sid, snap = _session_with_snapshot(h, problem, SUM_CPP, "CPP17")
     r = requests.post(f"{API}/my/coding-sessions/{sid}/submissions", json={"snapshot_id": snap}, headers=h, timeout=10)
     assert r.status_code == 201, r.text
     sub = _poll(f"{API}/my/submissions/{r.json()['id']}", h, lambda b: b["status"] in ("COMPLETED", "FAILED_INTERNAL"))

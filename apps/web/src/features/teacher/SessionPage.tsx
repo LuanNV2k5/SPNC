@@ -1,8 +1,10 @@
-import { Alert, Badge, Box, Button, Grid, Group, Loader, Paper, ScrollArea, Slider, Stack, Switch, Table, Text, Title } from "@mantine/core";
+import { LoaderCircle } from "lucide-react";
 import { DiffEditor, Editor } from "@monaco-editor/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent } from "../../components/ui/card";
 import { t, tt } from "../../i18n/vi";
 import { Replay, type ReplayEvent, type SnapshotPoint, type Verification } from "../../trace";
 import { ErrorAlert } from "../../ui/ErrorAlert";
@@ -16,6 +18,14 @@ const MONACO_LANGUAGE: Record<string, string> = { CPP17: "cpp", PYTHON3: "python
 const ACTIVE_REFRESH_MS = 15_000; // keystrokes never travel over the socket (docs/47 F5)
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
 const fmtTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("vi-VN") : "");
+const firstRunUnavailable: Record<string, string> = {
+  NO_CLICK: "Chưa ghi nhận bấm chạy",
+  MISSING_CLICK: "Thiếu thời điểm bấm chạy trong log",
+  MISSING_OPEN: "Thiếu thời điểm mở đề trong log",
+  CLOCK_MISSING: "Thiếu thông tin đồng hồ của thiết bị",
+  CLOCK_MISMATCH: "Hai mốc đến từ các phiên đồng hồ khác nhau",
+  CLOCK_REVERSED: "Thời gian thiết bị không nhất quán",
+};
 
 // Snapshots are immutable (REQ-TRACE-014): fetch each one once per page load
 const snapshotCache = new Map<string, Promise<{ source_code?: string | null; content_available: boolean }>>();
@@ -39,6 +49,8 @@ function describe(e: ReplayEvent): string {
       return `${label}${p.input_used ? ` · input ${JSON.stringify(String(p.input_used).slice(0, 16))}` : ""}`;
     case "RUN_COMPLETED":
       return `${label} · ${p.verdict ? (t.verdicts[String(p.verdict)] ?? String(p.verdict)) : String(p.status)}`;
+    case "STUDENT_IO_DESCRIPTION_SAVED":
+      return label;
     default:
       return label;
   }
@@ -119,10 +131,7 @@ export function SessionPage() {
 
   if (q.isPending) {
     return (
-      <Group>
-        <Loader size="sm" />
-        {progress && <Text size="sm">{tt.session.loading(progress[0], progress[1])}</Text>}
-      </Group>
+      <div className="flex items-center gap-3" role="status"><LoaderCircle className="animate-spin text-blue-600" />{progress && <span className="text-sm">{tt.session.loading(progress[0], progress[1])}</span>}</div>
     );
   }
   if (!timeline || !replay) return <ErrorAlert error={q.error} />;
@@ -131,137 +140,126 @@ export function SessionPage() {
   const verified = Object.values(checks);
 
   return (
-    <Stack gap="xl">
-      <Group justify="space-between" align="flex-end">
-        <Box>
-          <Text size="xs" fw={700} c="indigo" tt="uppercase" lts="0.1em">Phát lại phiên làm bài</Text>
-          <Title order={2} mt={4}>{s.problem_title}</Title>
-          <Text size="sm" c="dimmed">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-blue-600">Phát lại phiên làm bài</p>
+          <h2 className="mt-1 text-2xl font-bold">{s.problem_title}</h2>
+          <p className="text-sm text-slate-500">
             {tt.context[s.context] ?? s.context} · {tt.student.opened} {fmt(s.opened_at)} · {tt.session.firstCode} {fmt(s.first_code_at)} · {tt.student.ended}{" "}
             {fmt(s.ended_at)}
             {s.working_time_seconds != null ? ` · ${tt.session.workingTime} ${Math.round(s.working_time_seconds / 60)} phút` : ""}
             {s.final_loc != null ? ` · ${tt.session.finalLoc} ${s.final_loc}` : ""}
-          </Text>
-        </Box>
-        <Group>
-          <Badge variant="light" color={s.status === "ACTIVE" ? "green" : "gray"}>
+          </p>
+          <p className="mt-2 text-sm text-slate-600">Chạy thử đầu tiên: {s.first_run_delay_seconds == null ? firstRunUnavailable[s.first_run_delay_reason ?? ""] ?? "Chưa có dữ liệu đo tin cậy" : `${Math.round(s.first_run_delay_seconds)} giây sau khi mở đề`} · Lỗi chạy liên tiếp: {s.consecutive_run_failures == null ? "Chưa xác định" : s.consecutive_run_failures}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
             {tt.sessionStatus[s.status] ?? s.status}
-          </Badge>
+          </span>
           <LiveBadge />
-          <Button component={Link} to={`/teacher/classes/${classId}/students/${studentId}`} variant="subtle" size="xs">
+          <Button asChild variant="ghost" size="sm"><Link to={`/teacher/classes/${classId}/students/${studentId}`}>
             {tt.session.back}
-          </Button>
-        </Group>
-      </Group>
-      {s.trace_purged_at && <Alert color="gray">{tt.session.purged}</Alert>}
-      {replay.gapAfter !== null && <Alert color="yellow">{tt.session.gap(replay.gapAfter)}</Alert>}
+          </Link></Button>
+        </div>
+      </div>
+      {s.trace_purged_at && <div role="status" className="rounded-xl bg-slate-100 p-4">{tt.session.purged}</div>}
+      {replay.gapAfter !== null && <div role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">{tt.session.gap(replay.gapAfter)}</div>}
       <ErrorAlert error={checkError} />
 
-      <Grid gutter="xl" align="flex-start">
-        <Grid.Col span={{ base: 12, lg: 8 }}>
-          <Paper className="surface-card" p={{ base: "md", sm: "lg" }}><Stack gap="md">
-            <Group justify="space-between">
-              <Text size="sm" data-testid="replay-position" data-sequence={at}>
+      <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+          <Card><CardContent className="space-y-4 pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm" data-testid="replay-position" data-sequence={at}>
                 {tt.session.position(at, last)}
-              </Text>
-              <Group gap="xs">
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
                 {verified.length > 0 && (
-                  <Badge color={verified.every((v) => v.status === "match") ? "green" : "orange"} data-testid="replay-verification" data-checked={verified.length} data-mismatch={verified.filter((v) => v.status === "mismatch").length}>
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700" data-testid="replay-verification" data-checked={verified.length} data-mismatch={verified.filter((v) => v.status === "mismatch").length}>
                     {verified.filter((v) => v.status === "match").length}/{verified.length} {tt.session.match}
-                  </Badge>
+                  </span>
                 )}
                 {pointHere && contents[pointHere.snapshotId] !== undefined && (
-                  <Switch size="xs" label={`${tt.session.snapshot} ↔ ${tt.session.replayed}`} checked={compare} onChange={(e) => setCompare(e.currentTarget.checked)} />
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.currentTarget.checked)} />{tt.session.snapshot} ↔ {tt.session.replayed}</label>
                 )}
-              </Group>
-            </Group>
-            <Group gap={4}>
-              <Button size="compact-xs" variant="default" onClick={() => setPos(0)}>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" aria-label="Về đầu" onClick={() => setPos(0)}>
                 ⏮
               </Button>
-              <Button size="compact-xs" variant="default" onClick={() => setPos(Math.max(0, at - 1))}>
+              <Button size="sm" variant="outline" aria-label="Sự kiện trước" onClick={() => setPos(Math.max(0, at - 1))}>
                 ◀
               </Button>
-              <Button size="compact-xs" variant="default" onClick={() => setPos(Math.min(last, at + 1))}>
+              <Button size="sm" variant="outline" aria-label="Sự kiện tiếp theo" onClick={() => setPos(Math.min(last, at + 1))}>
                 ▶
               </Button>
-              <Button size="compact-xs" variant="default" onClick={() => setPos(null)}>
+              <Button size="sm" variant="outline" aria-label="Về cuối" onClick={() => setPos(null)}>
                 ⏭
               </Button>
-              <Slider style={{ flex: 1 }} min={0} max={Math.max(1, last)} value={at} onChange={setPos} label={(v) => `#${v}`} />
-            </Group>
+              <input className="min-w-32 flex-1 accent-blue-600" type="range" aria-label="Vị trí phát lại" min={0} max={Math.max(1, last)} value={at} onChange={(e) => setPos(Number(e.currentTarget.value))} />
+            </div>
             {pointHere && checks[pointHere.snapshotId] && (
-              <Badge color={checks[pointHere.snapshotId]!.status === "match" ? "green" : "orange"} data-testid="point-verification" data-status={checks[pointHere.snapshotId]!.status}>
+              <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700" data-testid="point-verification" data-status={checks[pointHere.snapshotId]!.status}>
                 {checks[pointHere.snapshotId]!.status === "match" ? `✓ ${tt.session.match}` : tt.session.mismatch}
-              </Badge>
+              </span>
             )}
-            <Paper withBorder style={{ overflow: "hidden" }}>
+            <div className="overflow-hidden rounded-xl border border-slate-200">
               {compare && pointHere && contents[pointHere.snapshotId] !== undefined ? (
                 <DiffEditor height="380px" language={MONACO_LANGUAGE[timelineLanguage(events)] ?? "plaintext"} original={contents[pointHere.snapshotId]} modified={code} options={{ readOnly: true, minimap: { enabled: false } }} />
               ) : (
                 <Editor height="380px" language={MONACO_LANGUAGE[timelineLanguage(events)] ?? "plaintext"} value={code} options={{ readOnly: true, minimap: { enabled: false }, scrollBeyondLastLine: false }} />
               )}
-            </Paper>
-            <Group justify="space-between"><Title order={5}>{tt.session.events}</Title><Badge variant="light" color="gray">{events.length} sự kiện</Badge></Group>
-            <ScrollArea h={260} type="always">
-              <Table verticalSpacing="xs" data-testid="event-list" highlightOnHover>
-                <Table.Tbody>
+            </div>
+            <div className="flex justify-between"><h3 className="font-semibold">{tt.session.events}</h3><span className="text-sm text-slate-500">{events.length} sự kiện</span></div>
+            <div className="h-[260px] overflow-auto">
+              <table className="w-full text-left text-sm" data-testid="event-list"><tbody>
                   {nearby.length === 0 && (
-                    <Table.Tr>
-                      <Table.Td>{tt.session.noEvents}</Table.Td>
-                    </Table.Tr>
+                    <tr><td>{tt.session.noEvents}</td></tr>
                   )}
                   {nearby.map((e) => (
-                    <Table.Tr key={e.sequence_number} bg={e.sequence_number === at ? "var(--mantine-color-blue-light)" : undefined} style={{ cursor: "pointer" }} onClick={() => setPos(e.sequence_number)}>
-                      <Table.Td w={60}>#{e.sequence_number}</Table.Td>
-                      <Table.Td w={90}>{fmtTime(e.server_timestamp)}</Table.Td>
-                      <Table.Td>{describe(e)}</Table.Td>
-                    </Table.Tr>
+                    <tr key={e.sequence_number} className={e.sequence_number === at ? "bg-blue-50" : ""}><td className="w-16 p-2"><button className="text-blue-700" onClick={() => setPos(e.sequence_number)}>#{e.sequence_number}</button></td><td className="w-24 p-2">{fmtTime(e.server_timestamp)}</td><td className="p-2">{e.event_type === "STUDENT_IO_DESCRIPTION_SAVED" ? <details><summary className="cursor-pointer">{describe(e)}</summary><div className="mt-2 grid gap-3 sm:grid-cols-2"><div><p className="text-xs font-semibold text-slate-500">Đầu vào</p><pre className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-xs">{String(e.payload.input_description ?? "")}</pre></div><div><p className="text-xs font-semibold text-slate-500">Đầu ra</p><pre className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-xs">{String(e.payload.output_description ?? "")}</pre></div></div></details> : describe(e)}</td></tr>
                   ))}
-                </Table.Tbody>
-              </Table>
-            </ScrollArea>
-          </Stack></Paper>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Paper className="surface-card" p="lg"><Stack>
-            <Title order={5}>{tt.session.snapshot}</Title>
-            <Group gap={4}>
+                </tbody></table>
+            </div>
+          </CardContent></Card>
+          <Card><CardContent className="space-y-4 pt-6">
+            <h3 className="font-semibold">{tt.session.snapshot}</h3>
+            <div className="flex flex-wrap gap-2">
               {points.map((p) => (
-                <Badge
+                <button
                   key={p.snapshotId}
-                  style={{ cursor: "pointer" }}
-                  variant={p.sequence === at ? "filled" : "light"}
-                  color={checks[p.snapshotId]?.status === "mismatch" ? "orange" : checks[p.snapshotId] ? "green" : "gray"}
+                  type="button"
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${p.sequence === at ? "bg-blue-600 text-white" : checks[p.snapshotId]?.status === "mismatch" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-700"}`}
                   onClick={() => setPos(p.sequence)}
                   data-testid="snapshot-marker"
                   data-event-type={p.eventType}
                   data-sequence={p.sequence}
                 >
                   #{p.sequence} {tt.eventType[p.eventType] ?? p.eventType}
-                </Badge>
+                </button>
               ))}
-            </Group>
-            <Title order={5}>{tt.session.runs}</Title>
-            {timeline.runs.length === 0 && <Text size="sm" c="dimmed">—</Text>}
+            </div>
+            <h3 className="font-semibold">{tt.session.runs}</h3>
+            {timeline.runs.length === 0 && <p className="text-sm text-slate-500">—</p>}
             {timeline.runs.map((r) => {
               const ev = events.find((e) => e.event_type === "RUN_REQUESTED" && e.payload.run_id === r.id);
               return (
-                <Group key={r.id} gap="xs" data-testid="run-item" data-status={r.status}>
-                  <Badge variant="light" color={r.verdict === "ACCEPTED" ? "green" : "red"}>
+                <div key={r.id} className="flex flex-wrap items-center gap-2" data-testid="run-item" data-status={r.status}>
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700">
                     {r.verdict ? (t.verdicts[r.verdict] ?? r.verdict) : r.status}
-                  </Badge>
-                  <Text size="xs">{fmtTime(r.created_at)}</Text>
+                  </span>
+                  <span className="text-xs">{fmtTime(r.created_at)}</span>
                   {ev && (
-                    <Button size="compact-xs" variant="subtle" onClick={() => setPos(ev.sequence_number)}>
+                    <Button size="sm" variant="ghost" onClick={() => setPos(ev.sequence_number)}>
                       {tt.session.goTo}
                     </Button>
                   )}
-                </Group>
+                </div>
               );
             })}
-            <Title order={5}>{tt.student.signals}</Title>
-            {timeline.signals.length === 0 && <Text size="sm" c="dimmed">{tt.student.noSignals}</Text>}
+            <h3 className="font-semibold">{tt.student.signals}</h3>
+            {timeline.signals.length === 0 && <p className="text-sm text-slate-500">{tt.student.noSignals}</p>}
             {timeline.signals.map((sig) => (
               <SignalCard
                 key={sig.id}
@@ -274,10 +272,9 @@ export function SessionPage() {
               />
             ))}
             <Annotations studentId={studentId} sessionId={sessionId} signals={timeline.signals} />
-          </Stack></Paper>
-        </Grid.Col>
-      </Grid>
-    </Stack>
+          </CardContent></Card>
+      </div>
+    </div>
   );
 }
 

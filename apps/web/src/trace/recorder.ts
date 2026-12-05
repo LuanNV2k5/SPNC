@@ -172,14 +172,20 @@ export class TraceRecorder {
     return this.phase === "closed" || this.phase === "failed" || this.phase === "auth";
   }
 
+  /** Wait until all events recorded so far are safely stored on this device. */
+  async persist(): Promise<void> {
+    await this.writes;
+    if (this.phase === "failed" || this.phase === "closed") throw new RecorderStoppedError(this.phase, this.error);
+  }
+
   /** Appends one event. Returns its sequence number, or null when the recorder no longer records. */
-  record(eventType: ClientEventType, payload: Record<string, unknown> = {}): number | null {
+  record(eventType: ClientEventType, payload: Record<string, unknown> = {}, clientTimestamp?: string): number | null {
     if (this.disposed || this.phase === "closed" || this.phase === "failed") return null;
     const event: StoredEvent = deepFreeze({
       session_id: this.o.sessionId,
       sequence_number: this.next++,
       event_type: eventType,
-      client_timestamp: this.o.now().toISOString(),
+      client_timestamp: clientTimestamp ?? this.o.now().toISOString(),
       payload: structuredClone(payload),
     });
     this.queue.push(event);

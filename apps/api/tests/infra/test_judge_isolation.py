@@ -38,7 +38,9 @@ JUDGE_PASSWORD = "judge-role-test-password"
 class _FakeContainer:
     def start(self): pass
     def wait(self, timeout=None): return {"StatusCode": 0}
-    def logs(self, stdout=True, stderr=True, stream=False): return b""
+    attrs = {"State": {"OOMKilled": False}}
+    def reload(self): pass
+    def logs(self, **kwargs): return [b'{"stdout":"","stderr":""}']
     def kill(self): pass
     def remove(self, force=True): pass
 
@@ -53,7 +55,7 @@ def _capture_create(monkeypatch, runtime):
     box = sandbox_mod.Sandbox.__new__(sandbox_mod.Sandbox)
     box.client = SimpleNamespace(containers=SimpleNamespace(create=create))
     monkeypatch.setattr(settings, "JUDGE_CONTAINER_RUNTIME", runtime)
-    box.execute(image="python:3.10-slim", command="true", workdir="/workspace", mounts={})
+    box.execute(image="python:3.10-slim", command=["true"], workdir="/workspace", mounts={})
     return captured
 
 

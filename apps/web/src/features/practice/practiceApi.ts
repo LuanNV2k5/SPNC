@@ -6,6 +6,7 @@ export type Session = Schemas["SessionResponse"];
 export type Run = Schemas["RunResponse"];
 export type Submission = Schemas["SubmissionResponse"];
 export type Problem = Schemas["ProblemResponse"];
+export { ApiError };
 
 const path = (session_id: string) => ({ params: { path: { session_id } } });
 
@@ -19,8 +20,13 @@ export const startSession = (problem_id: string, language: string) =>
 
 /** Newest ACTIVE practice session of this problem, if any (docs/46 D10). */
 export async function findActiveSession(problemId: string): Promise<Session | null> {
-  const res = await call(api.GET("/api/v1/my/practice/sessions", { params: { query: { page: 1, size: 100 } } }));
-  return res.items.find((s) => s.problem_id === problemId && s.status === "ACTIVE") ?? null;
+  const size = 100;
+  for (let page = 1; ; page++) {
+    const res = await call(api.GET("/api/v1/my/practice/sessions", { params: { query: { page, size } } }));
+    const active = res.items.find((s) => s.problem_id === problemId && s.status === "ACTIVE");
+    if (active) return active;
+    if (!res.items.length || page * size >= res.total) return null;
+  }
 }
 
 export const endSession = (session_id: string, lastSequence?: number) =>
@@ -47,6 +53,12 @@ export const createSnapshot = (session_id: string, reason: "RUN" | "SUBMIT" | "C
     }),
   );
 
+export const getLatestSnapshot = (session_id: string) =>
+  call(api.GET("/api/v1/my/coding-sessions/{session_id}/latest-snapshot", path(session_id)));
+
+export const recoverSession = (session_id: string) =>
+  call(api.GET("/api/v1/my/coding-sessions/{session_id}/recovery", path(session_id)));
+
 export const createRun = (session_id: string, snapshot_id: string, input: string) =>
   call(api.POST("/api/v1/my/coding-sessions/{session_id}/runs", { ...path(session_id), body: { snapshot_id, input } }));
 
@@ -61,23 +73,23 @@ export const getSubmission = (submission_id: string) =>
 
 export const isFinished = (status: string) => status === "COMPLETED" || status === "FAILED_INTERNAL";
 
-export class PollTimeoutError extends ApiError {
-  constructor() {
-    super(null, "RESULT_TIMEOUT", "No result yet", "");
-  }
-}
-
-/** Polls until `done` or the timeout; transient errors are retried until the timeout. */
-export async function poll<T>(fetchOnce: () => Promise<T>, done: (v: T) => boolean, intervalMs: number, timeoutMs: number): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
+/** Follow a received job until the worker finishes or the user leaves its workspace. */
+export async function poll<T extends { status: string }>(
+  fetchOnce: () => Promise<T>, onProgress: (value: T) => void, signal: AbortSignal,
+): Promise<T> {
+  let delay = 500;
   for (;;) {
+    signal.throwIfAborted();
     try {
-      const v = await fetchOnce();
-      if (done(v)) return v;
+      const value = await fetchOnce();
+      signal.throwIfAborted();
+      onProgress(value);
+      if (isFinished(value.status)) return value;
+      delay = value.status === "PENDING" ? 1500 : 750;
     } catch (err) {
-      if (!(err instanceof ApiError) || (err.status !== null && err.status < 500)) throw err;
+      if (!(err instanceof ApiError) || (err.status !== null && err.status < 500 && err.status !== 429)) throw err;
+      delay = Math.min(delay * 2, 8000);
     }
-    if (Date.now() + intervalMs > deadline) throw new PollTimeoutError();
-    await new Promise((r) => setTimeout(r, intervalMs));
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 }

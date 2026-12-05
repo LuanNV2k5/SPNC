@@ -15,12 +15,57 @@ from app.schemas.trace import TraceBatchRequest, SnapshotCreate
 from app.repositories import trace as repo
 from app.repositories import academic as academic_repo
 from app.services.exam_access import assert_session_writable
-from app.services.storage import storage_adapter
+from app.services.storage import StorageUnavailable, storage_adapter
 
 def _error(code: str, msg: str) -> dict:
     return {"error_code": code, "message": msg}
 
 RESERVED_EVENT_TYPES = {TraceEventType.SESSION_ENDED.value, TraceEventType.SUBMISSION_CREATED.value}
+
+
+def _validate_editor_changes(req: TraceBatchRequest) -> None:
+    """Accept only the documented Monaco diff shape, never a full source payload."""
+    fields = {"operation_type", "range_offset", "range_length", "text", "editor_version", "input_source"}
+    for event in req.events:
+        if event.event_type != TraceEventType.EDITOR_CHANGED:
+            continue
+        payload = event.payload
+        op = payload.get("operation_type")
+        offset = payload.get("range_offset")
+        length = payload.get("range_length")
+        content = payload.get("text")
+        valid = (
+            set(payload) == fields
+            and op in {"INSERT", "DELETE", "REPLACE"}
+            and type(offset) is int and offset >= 0
+            and type(length) is int and length >= 0
+            and isinstance(content, str)
+            and isinstance(payload.get("editor_version"), str)
+            and bool(payload["editor_version"].strip())
+            and payload.get("input_source") in {"typing", "paste", "other"}
+            and ((op == "INSERT" and length == 0 and bool(content))
+                 or (op == "DELETE" and length > 0 and not content)
+                 or (op == "REPLACE" and length > 0 and bool(content)))
+        )
+        if not valid:
+            raise HTTPException(status_code=422, detail=_error(
+                "EDITOR_PAYLOAD_INVALID", f"EDITOR_CHANGED #{event.sequence_number} must contain one valid diff"))
+
+
+def _validate_student_io_descriptions(req: TraceBatchRequest) -> None:
+    fields = {"input_description", "output_description"}
+    for event in req.events:
+        if event.event_type != TraceEventType.STUDENT_IO_DESCRIPTION_SAVED:
+            continue
+        payload = event.payload
+        if (set(payload) != fields
+                or not isinstance(payload.get("input_description"), str)
+                or not isinstance(payload.get("output_description"), str)
+                or len(payload["input_description"]) > 10_000
+                or len(payload["output_description"]) > 10_000):
+            raise HTTPException(status_code=422, detail=_error(
+                "IO_DESCRIPTION_PAYLOAD_INVALID",
+                f"STUDENT_IO_DESCRIPTION_SAVED #{event.sequence_number} must include input and output descriptions (max 10000 characters each)"))
 
 
 def _validate_checkpoints(db: Session, session_id: uuid.UUID, req: TraceBatchRequest) -> None:
@@ -86,6 +131,8 @@ def _ingest_trace_batch(db: Session, student: User, session_id: uuid.UUID, req: 
         raise HTTPException(status_code=422, detail=_error(
             "TRACE_EVENT_TYPE_RESERVED", f"{', '.join(reserved)} is recorded by the server, not by clients"))
 
+    _validate_editor_changes(req)
+    _validate_student_io_descriptions(req)
     _validate_checkpoints(db, session_id, req)
 
     # Serialize against finalization so no client event lands after SESSION_ENDED (docs/34 S5)
@@ -127,6 +174,13 @@ def _ingest_trace_batch(db: Session, student: User, session_id: uuid.UUID, req: 
             # docs/38 D10 (REQ-TRACE-002): first code input = first EDITOR_CHANGED, server clock, set once
             if accepted_count > 0 and any(e.event_type == TraceEventType.EDITOR_CHANGED for e in req.events):
                 repo.mark_first_code(db, session_id, datetime.now(timezone.utc))
+
+            if accepted_count > 0:
+                io_events = [e for e in req.events if e.event_type == TraceEventType.STUDENT_IO_DESCRIPTION_SAVED]
+                if io_events:
+                    latest = max(io_events, key=lambda e: e.sequence_number)
+                    session.student_input_description = latest.payload["input_description"]
+                    session.student_output_description = latest.payload["output_description"]
                 
         db.commit()
         return accepted_count
@@ -185,6 +239,90 @@ def create_snapshot(db: Session, student: User, session_id: uuid.UUID, req: Snap
         raise HTTPException(status_code=500, detail=_error("INTERNAL_ERROR", "Failed to save snapshot metadata. Object may be orphaned."))
         
     return snapshot
+
+
+def get_latest_student_snapshot(db: Session, student: User, session_id: uuid.UUID):
+    session = _get_student_session(db, student, session_id)
+    if session.status != SessionStatus.ACTIVE.value:
+        raise HTTPException(status_code=409, detail=_error("SESSION_NOT_ACTIVE", "Session is not active"))
+    snapshot = repo.get_latest_snapshot(db, session_id)
+    if snapshot is None:
+        raise HTTPException(status_code=404, detail=_error("SNAPSHOT_NOT_FOUND", "No saved snapshot"))
+    try:
+        if not storage_adapter.exists_code_snapshot(snapshot.object_key):
+            raise HTTPException(status_code=503, detail=_error("SNAPSHOT_CONTENT_MISSING", "Saved snapshot content is unavailable"))
+        source_code = storage_adapter.download_code_snapshot(snapshot.object_key)
+    except StorageUnavailable:
+        raise HTTPException(status_code=503, detail=_error("STORAGE_UNAVAILABLE", "Snapshot storage is unavailable"))
+    return {"snapshot": snapshot, "source_code": source_code}
+
+
+def _snapshot_source(snapshot) -> str:
+    try:
+        if not storage_adapter.exists_code_snapshot(snapshot.object_key):
+            raise HTTPException(status_code=503, detail=_error("SNAPSHOT_CONTENT_MISSING", "Saved snapshot content is unavailable"))
+        return storage_adapter.download_code_snapshot(snapshot.object_key)
+    except StorageUnavailable:
+        raise HTTPException(status_code=503, detail=_error("STORAGE_UNAVAILABLE", "Snapshot storage is unavailable"))
+
+
+def _apply_editor_diff(source: str, payload: dict) -> str:
+    """Monaco offsets count UTF-16 code units, including surrogate pairs."""
+    offset, length, replacement = payload.get("range_offset"), payload.get("range_length"), payload.get("text")
+    if type(offset) is not int or type(length) is not int or offset < 0 or length < 0 or not isinstance(replacement, str):
+        raise ValueError("Invalid editor diff")
+    units = source.encode("utf-16-le", errors="surrogatepass")
+    start, end = offset * 2, (offset + length) * 2
+    if end > len(units):
+        raise ValueError("Editor diff exceeds source length")
+    updated = units[:start] + replacement.encode("utf-16-le", errors="surrogatepass") + units[end:]
+    # A diff that splits a surrogate pair cannot become valid editor content.
+    return updated.decode("utf-16-le")
+
+
+def recover_student_session(db: Session, student: User, session_id: uuid.UUID):
+    session = _get_student_session(db, student, session_id)
+    if session.status != SessionStatus.ACTIVE.value:
+        raise HTTPException(status_code=409, detail=_error("SESSION_NOT_ACTIVE", "Session is not active"))
+    events = repo.get_session_events(db, session_id)
+    latest = repo.get_latest_snapshot(db, session_id)
+    last_sequence = events[-1].sequence_number if events else 0
+    if any(event.sequence_number != index for index, event in enumerate(events, start=1)):
+        raise HTTPException(status_code=409, detail=_error("RECOVERY_TRACE_INCOMPLETE", "Accepted trace has a sequence gap"))
+    last_edit_at = max((event.server_timestamp for event in events if event.event_type == TraceEventType.EDITOR_CHANGED.value), default=None)
+
+    # A snapshot uploaded after every accepted edit also covers edits still waiting in a trace queue.
+    if latest and (last_edit_at is None or latest.created_at >= last_edit_at):
+        return {"source_code": _snapshot_source(latest), "source": "SNAPSHOT", "last_sequence_number": last_sequence}
+
+    # Start at the newest referenced checkpoint/run. An earlier device may have
+    # recovered from a snapshot, so replaying its later diffs from empty would be wrong.
+    anchor_index = -1
+    anchor = None
+    from app.models.trace import CodeSnapshot
+    for index, event in enumerate(events):
+        if event.event_type not in {TraceEventType.SESSION_CHECKPOINT.value, TraceEventType.RUN_REQUESTED.value}:
+            continue
+        try:
+            candidate = db.get(CodeSnapshot, uuid.UUID(str(event.payload.get("code_snapshot_id"))))
+        except (TypeError, ValueError, AttributeError):
+            candidate = None
+        if candidate is not None and candidate.session_id == session_id:
+            anchor_index, anchor = index, candidate
+    if latest and anchor is None:
+        raise HTTPException(status_code=409, detail=_error("RECOVERY_TRACE_INCOMPLETE", "Saved code and later editor changes cannot be linked safely"))
+    source = _snapshot_source(anchor) if anchor else ""
+    expected = events[anchor_index].sequence_number + 1 if anchor else 1
+    try:
+        for event in events[anchor_index + 1:]:
+            if event.sequence_number != expected:
+                raise ValueError("Trace sequence has a gap")
+            expected += 1
+            if event.event_type == TraceEventType.EDITOR_CHANGED.value:
+                source = _apply_editor_diff(source, event.payload)
+    except ValueError:
+        raise HTTPException(status_code=409, detail=_error("RECOVERY_TRACE_INCOMPLETE", "Accepted editor history cannot be replayed safely"))
+    return {"source_code": source, "source": "TRACE" if anchor or last_edit_at else "EMPTY", "last_sequence_number": last_sequence}
 
 from app.schemas.trace import ScratchpadRequest
 

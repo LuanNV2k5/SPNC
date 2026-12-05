@@ -114,7 +114,9 @@ def _practice(h, problem_id):
 
 def _ingest(h, sid, seqs):
     events = [{"sequence_number": n, "event_type": "EDITOR_CHANGED",
-               "client_timestamp": datetime.now(timezone.utc).isoformat(), "payload": {"n": n}} for n in seqs]
+               "client_timestamp": datetime.now(timezone.utc).isoformat(),
+               "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                           "text": str(n), "editor_version": str(n), "input_source": "typing"}} for n in seqs]
     assert client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": events}, headers=h).status_code == 200
 
 
@@ -159,6 +161,52 @@ def world(db):
 
 def _base(w, session_key="s1"):
     return f"/api/v1/classes/{w['c1']}/students/{w['s'].id}/sessions/{w[session_key]}"
+
+
+def test_v1_first_run_distinguishes_no_click_from_legacy_missing_click(world, db):
+    w = world
+    timeline = _base(w) + "/timeline"
+    assert client.get(timeline, headers=w["h1"]).json()["session"]["first_run_delay_reason"] == "NO_CLICK"
+    snapshot_id = _snapshot(w["hs"], w["s1"], "print(1)")
+    db.add(Run(session_id=uuid.UUID(w["s1"]), snapshot_id=uuid.UUID(snapshot_id), status=RunStatus.COMPLETED, verdict=RunVerdict.ACCEPTED))
+    db.commit()
+    assert client.get(timeline, headers=w["h1"]).json()["session"]["first_run_delay_reason"] == "MISSING_CLICK"
+
+
+@pytest.mark.parametrize("click_clock, offset, expected, reason", [
+    ("same-clock", 5, 5.0, None), ("other-clock", 5, None, "CLOCK_MISMATCH"),
+    (None, 5, None, "CLOCK_MISSING"), ("same-clock", -5, None, "CLOCK_REVERSED"),
+])
+def test_v1_click_delay_and_server_result_timeline(world, db, click_clock, offset, expected, reason):
+    w = world
+    now = datetime.now(timezone.utc)
+    events = [
+        {"sequence_number": 1, "event_type": "PROBLEM_OPENED", "client_timestamp": now.isoformat(), "payload": {"clock_id": "same-clock"}},
+        {"sequence_number": 2, "event_type": "RUN_CLICKED", "client_timestamp": (now + timedelta(seconds=offset)).isoformat(), "payload": {"clock_id": click_clock}},
+    ]
+    assert client.post(f"/api/v1/my/coding-sessions/{w['s1']}/trace-events/batch", json={"events": events}, headers=w["hs"]).status_code == 200
+    snapshot_id = _snapshot(w["hs"], w["s1"], "print(1)")
+    run = Run(session_id=uuid.UUID(w["s1"]), snapshot_id=uuid.UUID(snapshot_id), status=RunStatus.COMPLETED, verdict=RunVerdict.RUNTIME_ERROR)
+    db.add(run)
+    db.commit()
+    response = client.get(_base(w) + "/timeline", headers=w["h1"])
+    assert response.status_code == 200
+    assert response.json()["session"]["first_run_delay_seconds"] == expected
+    assert response.json()["session"]["first_run_delay_reason"] == reason
+    url = f"/api/v1/classes/{w['c1']}/students/{w['s'].id}/timeline"
+    response = client.get(url, headers=w["h1"])
+    assert response.status_code == 200, response.text
+    assert any(item["event_type"] == "RUN_RESULT_SERVER" and item["verdict"] == "RUNTIME_ERROR" for item in response.json()["items"])
+    assert client.get(url, headers=w["h2"]).status_code == 403
+    completed = {"sequence_number": 3, "event_type": "RUN_COMPLETED", "client_timestamp": now.isoformat(), "payload": {"run_id": str(run.id), "verdict": "RUNTIME_ERROR"}}
+    assert client.post(f"/api/v1/my/coding-sessions/{w['s1']}/trace-events/batch", json={"events": [completed]}, headers=w["hs"]).status_code == 200
+    items = client.get(url, headers=w["h1"]).json()["items"]
+    assert not any(item["event_type"] == "RUN_RESULT_SERVER" for item in items)
+    assert sum(item["event_type"] == "RUN_COMPLETED" for item in items) == 1
+    db.add(Run(session_id=uuid.UUID(w["s1"]), snapshot_id=uuid.UUID(snapshot_id), status=RunStatus.FAILED_INTERNAL, verdict=None))
+    db.commit()
+    items = client.get(url, headers=w["h1"]).json()["items"]
+    assert any(item["event_type"] == "RUN_RESULT_SERVER" and item["verdict"] == "INTERNAL_ERROR" for item in items)
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +349,7 @@ def test_session_list_fields(db, world):
     assert item["termination_source"] == "STUDENT"
     assert item["latest_meaningful_event_at"] is not None
     assert item["latest_submission_verdict"] is None
-    assert item["signal_count"] == 1
+    assert item["signal_count"] == 2  # manually seeded signal plus quick-session FAST_FIRST_CODE
     assert item["final_loc"] == 2
     assert item["working_time_seconds"] >= 0
 
@@ -325,7 +373,8 @@ def test_timeline_events_signals_snapshots(db, world):
     assert all(e["server_timestamp"] for e in body["events"])
     assert body["total_events"] == 4
     assert body["state"]["highest_contiguous_sequence"] == 4
-    assert [s["id"] for s in body["signals"]] == [str(sig.id)]
+    assert str(sig.id) in [s["id"] for s in body["signals"]]
+    assert {s["signal_type"] for s in body["signals"]} == {"IDLE_DETECTED", "FAST_FIRST_CODE"}
     assert [s["id"] for s in body["snapshots"]] == [snap_id]
     assert body["session"]["status"] == "ENDED"
 
