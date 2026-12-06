@@ -190,6 +190,7 @@ def test_complete_session_lifecycle_all_four_signals_e2e(db: Session, student_us
         run = Run(
             session_id=active_session.id,
             snapshot_id=snap.id,
+            status="COMPLETED",
             verdict=RunVerdict.RUNTIME_ERROR,
             created_at=t_run,
             testcase_results={"runtime_error_message": "ValueError: index out of bounds 0x7ffd98b0"}
@@ -254,8 +255,7 @@ def test_complete_session_lifecycle_all_four_signals_e2e(db: Session, student_us
     # Specific assertions per signal
     for sig in signals:
         assert sig.student_id == student_user.id
-        assert sig.rule_version == settings.SIGNAL_RULE_VERSION
-        assert sig.rule_version == "1.1.0"
+        assert sig.rule_version == ("1.2.0" if sig.signal_type == SignalType.REPEATED_FAILURE else settings.SIGNAL_RULE_VERSION)
         assert isinstance(sig.evidence, dict)
         assert len(sig.evidence) > 0
 

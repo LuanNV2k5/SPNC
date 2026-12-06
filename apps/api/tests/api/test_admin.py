@@ -1,5 +1,7 @@
 ﻿import pytest
 import os
+import uuid
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
@@ -13,6 +15,13 @@ from app.db.session import get_db
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.models.user import User, RoleEnum, AccountStatus
+from app.models.class_org import Class, ClassMembership
+from app.models.exam import Exam, ExamAssignment, ExamParticipation
+from app.models.observation import AttentionSignal
+from app.models.problem import Problem
+from app.models.run_submit import Submission
+from app.models.session import CodingSession, PracticeAttempt
+from app.models.trace import CodeSnapshot, TraceEvent
 
 def assert_safe_phase04_test_database(db_url: str):
     if not db_url:
@@ -114,6 +123,152 @@ def test_student_access_forbidden(student_user):
     assert response.status_code == 403
     assert "error_code" in response.json()
     assert "message" in response.json()
+
+def test_admin_observation_reads_system_wide_lists(admin_user):
+    token = _get_token("admin1")
+    headers = {"Authorization": f"Bearer {token}"}
+    sessions = client.get("/api/v1/admin/observation/sessions", headers=headers)
+    signals = client.get("/api/v1/admin/observation/signals", headers=headers)
+    assert sessions.status_code == 200, sessions.text
+    assert sessions.json() == {"items": [], "total": 0, "page": 1, "size": 50}
+    assert signals.status_code == 200, signals.text
+    assert signals.json() == {"items": [], "total": 0, "page": 1, "size": 50}
+
+def test_admin_observation_lists_session_signals_and_timeline(admin_user, student_user, db_session):
+    problem = Problem(owner_id=admin_user.id, title="Observation test", description="test", visibility="PUBLIC",
+                      supported_languages=["PYTHON3"])
+    db_session.add(problem)
+    db_session.flush()
+    attempt = PracticeAttempt(student_id=student_user.id, problem_id=problem.id)
+    db_session.add(attempt)
+    db_session.flush()
+    session = CodingSession(student_id=student_user.id, problem_id=problem.id, language="PYTHON3",
+                            is_exam_context=False, practice_attempt_id=attempt.id)
+    db_session.add(session)
+    db_session.flush()
+    klass = Class(name="Observation class", academic_year="2026", owner_id=admin_user.id)
+    db_session.add(klass)
+    db_session.flush()
+    db_session.add(ClassMembership(class_id=klass.id, student_id=student_user.id, is_active=True))
+    db_session.add(TraceEvent(session_id=session.id, sequence_number=1, event_type="EDITOR_CHANGED",
+        canonical_fingerprint="test-fingerprint", client_timestamp=datetime.now(timezone.utc), payload={"source": "edit"}))
+    db_session.add(AttentionSignal(session_id=session.id, student_id=student_user.id, signal_type="IDLE_DETECTED",
+        status="NEW", evidence={"duration_seconds": 300}, dedup_key="admin-observation-test"))
+    db_session.commit()
+
+    token = _get_token("admin1")
+    headers = {"Authorization": f"Bearer {token}"}
+    class_options = client.get("/api/v1/admin/classes?page=1&size=20&search=Observation%20class", headers=headers)
+    assert class_options.status_code == 200, class_options.text
+    assert class_options.json()["total"] == 1
+    assert class_options.json()["items"][0]["name"] == "Observation class"
+    sessions = client.get(f"/api/v1/admin/observation/sessions?class_id={klass.id}", headers=headers)
+    assert sessions.status_code == 200, sessions.text
+    assert sessions.json()["total"] == 1
+    assert sessions.json()["items"][0]["class_names"] == ["Observation class"]
+    filtered_sessions = client.get(f"/api/v1/admin/observation/sessions?class_id={klass.id}&session_status=ACTIVE", headers=headers)
+    assert filtered_sessions.status_code == 200, filtered_sessions.text
+    assert filtered_sessions.json()["total"] == 1
+    empty_sessions = client.get(f"/api/v1/admin/observation/sessions?class_id={klass.id}&session_status=ENDED", headers=headers)
+    assert empty_sessions.status_code == 200, empty_sessions.text
+    assert empty_sessions.json()["total"] == 0
+    signals = client.get(f"/api/v1/admin/observation/signals?class_id={klass.id}&signal_status=NEW&signal_type=IDLE_DETECTED", headers=headers)
+    assert signals.status_code == 200, signals.text
+    assert signals.json()["items"][0]["signal_type"] == "IDLE_DETECTED"
+    empty_signals = client.get(f"/api/v1/admin/observation/signals?class_id={klass.id}&signal_type=LOC_ANOMALY", headers=headers)
+    assert empty_signals.status_code == 200, empty_signals.text
+    assert empty_signals.json()["total"] == 0
+    timeline = client.get(f"/api/v1/admin/observation/sessions/{session.id}/timeline", headers=headers)
+    assert timeline.status_code == 200, timeline.text
+    body = timeline.json()
+    assert body["total_events"] == 1
+    assert body["events"][0]["event_type"] == "EDITOR_CHANGED"
+    assert len(body["signals"]) == 1
+    assert "runs" not in body
+
+def test_teacher_cannot_read_admin_observation(teacher_user):
+    token = _get_token("teacher1")
+    response = client.get("/api/v1/admin/observation/sessions", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+    assert response.json()["error_code"]
+
+def test_admin_observation_timeline_missing_session_is_404(admin_user):
+    token = _get_token("admin1")
+    response = client.get(f"/api/v1/admin/observation/sessions/{uuid.uuid4()}/timeline",
+                          headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 404
+    assert response.json()["error_code"] == "SESSION_NOT_FOUND"
+
+def test_admin_system_statistics_aggregate_classes_exams_and_date_filters(admin_user, teacher_user, student_user, db_session):
+    now = datetime.now(timezone.utc)
+    klass = Class(name="Stats class", academic_year="2026", owner_id=teacher_user.id)
+    problem = Problem(owner_id=teacher_user.id, title="Stats problem", description="test", visibility="PUBLIC",
+                      supported_languages=["PYTHON3"])
+    exam = Exam(title="Stats exam", owner_id=teacher_user.id, start_time=now - timedelta(hours=2),
+                end_time=now + timedelta(hours=1), status="ONGOING")
+    db_session.add_all([klass, problem, exam])
+    db_session.flush()
+    db_session.add_all([
+        ClassMembership(class_id=klass.id, student_id=student_user.id, is_active=True),
+        ExamAssignment(exam_id=exam.id, class_id=klass.id),
+    ])
+    db_session.flush()
+    attempt = PracticeAttempt(student_id=student_user.id, problem_id=problem.id)
+    participation = ExamParticipation(exam_id=exam.id, student_id=student_user.id, status="IN_PROGRESS", started_at=now)
+    db_session.add_all([attempt, participation])
+    db_session.flush()
+    practice = CodingSession(student_id=student_user.id, problem_id=problem.id, language="PYTHON3",
+                             is_exam_context=False, practice_attempt_id=attempt.id,
+                             opened_at=now - timedelta(days=2))
+    exam_session = CodingSession(student_id=student_user.id, problem_id=problem.id, language="PYTHON3",
+                                 is_exam_context=True, exam_participation_id=participation.id, opened_at=now)
+    db_session.add_all([practice, exam_session])
+    db_session.flush()
+    for session in (practice, exam_session):
+        snapshot = CodeSnapshot(session_id=session.id, reason="SUBMIT", language="PYTHON3", source_hash=f"hash-{session.id}",
+                                object_key=f"stats/{session.id}", line_count=1)
+        db_session.add(snapshot)
+        db_session.flush()
+        db_session.add(Submission(student_id=student_user.id, problem_id=problem.id, session_id=session.id,
+            snapshot_id=snapshot.id, exam_id=exam.id if session.is_exam_context else None,
+            status="COMPLETED", verdict="ACCEPTED", score=100, judge_result={"score_base": 100}))
+    db_session.commit()
+
+    token = _get_token("admin1")
+    headers = {"Authorization": f"Bearer {token}"}
+    class_stats = client.get("/api/v1/admin/statistics?group_by=class&search=Stats", headers=headers)
+    assert class_stats.status_code == 200, class_stats.text
+    class_body = class_stats.json()
+    assert class_body["total"] == 1
+    assert class_body["summary"]["submission_count"] == 2
+    assert class_body["summary"]["accepted_ratio"] == 1
+    assert class_body["classes"][0]["manager_name"] == teacher_user.full_name
+    assert class_body["classes"][0]["session_count"] == 2
+
+    exam_stats = client.get("/api/v1/admin/statistics?group_by=exam", headers=headers)
+    assert exam_stats.status_code == 200, exam_stats.text
+    exam_body = exam_stats.json()
+    assert exam_body["total"] == 1
+    assert exam_body["exams"][0]["participant_count"] == 1
+    assert exam_body["exams"][0]["submission_count"] == 1
+    assert exam_body["exams"][0]["accepted_ratio"] == 1
+
+    today = now.date().isoformat()
+    activity_window = client.get(f"/api/v1/admin/statistics?group_by=class&date_from={today}&date_to={today}", headers=headers)
+    assert activity_window.status_code == 200, activity_window.text
+    assert activity_window.json()["classes"][0]["session_count"] == 1
+    assert activity_window.json()["summary"]["submission_count"] == 2
+
+    next_day = (now.date() + timedelta(days=1)).isoformat()
+    filtered = client.get(f"/api/v1/admin/statistics?group_by=class&date_from={next_day}&date_to={next_day}", headers=headers)
+    assert filtered.status_code == 200, filtered.text
+    assert filtered.json()["summary"]["submission_count"] == 0
+    assert filtered.json()["classes"][0]["session_count"] == 0
+
+def test_teacher_cannot_read_admin_statistics(teacher_user):
+    token = _get_token("teacher1")
+    response = client.get("/api/v1/admin/statistics", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
 
 def test_anonymous_access_unauthorized():
     response = client.get("/api/v1/admin/users")
@@ -279,6 +434,49 @@ def test_update_user_not_found(admin_user):
     response = client.patch(f"/api/v1/admin/users/{uuid.uuid4()}", json={"role": "TEACHER"}, headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 404
     assert response.json()["error_code"] == "USER_NOT_FOUND"
+
+def test_admin_resets_password_and_revokes_existing_sessions(admin_user, student_user):
+    admin_token = _get_token("admin1")
+    old_login = client.post("/api/v1/auth/login", data={"username": "student1", "password": "secure_password_123"})
+    assert old_login.status_code == 200
+    old_refresh = old_login.json()["refresh_token"]
+
+    response = client.post(
+        f"/api/v1/admin/users/{student_user.id}/reset-password",
+        json={"temporary_password": "Temp-Password-456!"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["force_password_change"] is True
+    assert "password" not in response.json()
+    assert client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh}).status_code == 401
+    assert client.post("/api/v1/auth/login", data={"username": "student1", "password": "secure_password_123"}).status_code == 401
+    new_login = client.post("/api/v1/auth/login", data={"username": "student1", "password": "Temp-Password-456!"})
+    assert new_login.status_code == 200
+    assert client.post(
+        "/api/v1/auth/change-password",
+        json={"current_password": "Temp-Password-456!", "new_password": "New-Password-789!"},
+        headers={"Authorization": f"Bearer {new_login.json()['access_token']}"},
+    ).status_code == 200
+
+def test_admin_cannot_reset_own_password(admin_user):
+    token = _get_token("admin1")
+    response = client.post(
+        f"/api/v1/admin/users/{admin_user.id}/reset-password",
+        json={"temporary_password": "Temp-Password-456!"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+    assert response.json()["error_code"] == "SELF_PASSWORD_RESET_FORBIDDEN"
+
+def test_non_admin_cannot_reset_password(teacher_user, student_user):
+    token = _get_token("teacher1")
+    response = client.post(
+        f"/api/v1/admin/users/{student_user.id}/reset-password",
+        json={"temporary_password": "Temp-Password-456!"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
 
 # Class Admin Tests
 def test_list_classes(admin_user, db_session):

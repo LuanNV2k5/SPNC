@@ -25,6 +25,7 @@ group_files() {
 tests/api/test_auth.py spnc_phase03_auth_test
 tests/api/test_db_guard.py spnc_phase04_admin_test
 tests/api/test_admin.py spnc_phase04_admin_test
+tests/api/test_profile_unit.py spnc_phase04_admin_test
 EOF
     ;;
     academic) cat <<'EOF'
@@ -38,12 +39,14 @@ tests/judge/test_fencing.py spnc_phase07_judge_test
 tests/judge/test_queue.py spnc_phase07_judge_test
 tests/judge/test_adapters.py spnc_phase07_judge_test
 tests/judge/test_sandbox_security.py spnc_phase07_judge_test
+tests/judge/test_queue_fairness.py spnc_phase07_judge_test
 EOF
     ;;
     signals)
       for f in tests/db/test_db_invariants.py tests/judge/test_trace_outbox_schema.py tests/judge/test_signals_*.py tests/judge/test_scheduler_*.py; do
         echo "$f spnc_phase10_fresh"
       done
+      echo "tests/judge/test_repeated_failure_v1.py spnc_phase10_fresh"
     ;;
     observation) cat <<'EOF'
 tests/api/test_session_lifecycle.py spnc_phase08e_session_test

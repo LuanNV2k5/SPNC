@@ -1,7 +1,7 @@
 """Phase 09 — Teacher Observation schemas (docs/35)."""
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -33,6 +33,9 @@ class ObservedSessionItem(BaseModel):
     exam_title: Optional[str] = None
     opened_at: datetime
     first_code_at: Optional[datetime] = None   # REQ-TRACE-002 (DCR SPNC_FIRST_CODE_FACT)
+    first_run_delay_seconds: Optional[float] = None
+    first_run_delay_reason: Optional[Literal["NO_CLICK", "MISSING_CLICK", "MISSING_OPEN", "CLOCK_MISSING", "CLOCK_MISMATCH", "CLOCK_REVERSED"]] = None
+    consecutive_run_failures: Optional[int] = None
     ended_at: Optional[datetime] = None
     status: str
     termination_source: Optional[str] = None
@@ -46,6 +49,18 @@ class ObservedSessionItem(BaseModel):
 
 class ObservedSessionListResponse(PaginatedResponse):
     items: List[ObservedSessionItem]
+
+
+class StudentTimelineEvent(BaseModel):
+    session_id: uuid.UUID
+    problem_title: str
+    event_type: str
+    server_timestamp: datetime
+    verdict: Optional[str] = None
+
+
+class StudentTimelineResponse(PaginatedResponse):
+    items: List[StudentTimelineEvent]
 
 
 class SignalItem(BaseModel):

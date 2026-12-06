@@ -102,6 +102,13 @@ def create_submission(db: Session, student: User, session_id: uuid.UUID, snapsho
     if _value(session.status) != SessionStatus.ACTIVE.value:
         raise HTTPException(status_code=403, detail=_error("SUBMISSION_SESSION_NOT_ACTIVE", "Session is not active"))
 
+    problem = db.get(Problem, session.problem_id)
+    if problem and problem.require_io_explanation and (
+        not session.student_input_description.strip()
+        or not session.student_output_description.strip()
+    ):
+        raise HTTPException(status_code=409, detail=_error("IO_DESCRIPTION_REQUIRED", "Describe the input and output before submitting code"))
+
     snapshot = db.get(CodeSnapshot, snapshot_id)
     if not snapshot:
         raise HTTPException(status_code=404, detail=_error("SUBMISSION_SNAPSHOT_NOT_FOUND", "Snapshot not found"))

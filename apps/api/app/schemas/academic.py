@@ -111,6 +111,7 @@ class ProblemCreateRequest(BaseModel):
     constraints: Optional[str] = None
     input_format: Optional[str] = None
     output_format: Optional[str] = None
+    require_io_explanation: bool = False
     difficulty: Optional[str] = None
     visibility: str = "PRIVATE"
     time_limit_ms: int = 1000
@@ -144,6 +145,7 @@ class ProblemUpdateRequest(BaseModel):
     constraints: Optional[str] = None
     input_format: Optional[str] = None
     output_format: Optional[str] = None
+    require_io_explanation: Optional[bool] = None
     difficulty: Optional[str] = None
     visibility: Optional[str] = None
     time_limit_ms: Optional[int] = None
@@ -170,6 +172,7 @@ class ProblemResponse(BaseModel):
     constraints: Optional[str] = None
     input_format: Optional[str] = None
     output_format: Optional[str] = None
+    require_io_explanation: bool = False
     difficulty: Optional[str] = None
     deleted_at: Optional[datetime] = None
     visibility: str
@@ -278,6 +281,7 @@ class StudentExamProblemResponse(BaseModel):
     constraints: Optional[str]
     input_format: Optional[str]
     output_format: Optional[str]
+    require_io_explanation: bool = False
     supported_languages: List[str]
     time_limit_ms: int
     memory_limit_mb: int
@@ -383,6 +387,8 @@ class SessionResponse(BaseModel):
     opened_at: datetime
     first_code_at: Optional[datetime] = None   # REQ-TRACE-002 (DCR SPNC_FIRST_CODE_FACT)
     ended_at: Optional[datetime]
+    student_input_description: str = ""
+    student_output_description: str = ""
     final_loc: Optional[int] = None
     working_time_seconds: Optional[int] = None
     final_code_snapshot_id: Optional[uuid.UUID] = None

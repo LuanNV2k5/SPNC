@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import String, Boolean, DateTime, text, ForeignKey, UniqueConstraint, Index
+from sqlalchemy import String, Boolean, DateTime, Text, text, ForeignKey, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 
@@ -27,6 +27,7 @@ class User(Base, TimestampMixin):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(255))
+    avatar_data: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     role: Mapped[RoleEnum] = mapped_column(String(20), index=True)
     status: Mapped[AccountStatus] = mapped_column(String(20), default=AccountStatus.ACTIVE, index=True)
     force_password_change: Mapped[bool] = mapped_column(Boolean, default=False)

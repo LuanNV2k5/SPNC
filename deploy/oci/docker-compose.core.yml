@@ -1,0 +1,36 @@
+# OCI Always Free core VM overlay.
+# Use with the repository docker-compose.yml. The judge worker is disabled on this host;
+# judging runs on a separate VM with gVisor via deploy/judge-host/docker-compose.yml.
+
+services:
+  api:
+    image: ${SPNC_API_IMAGE:-spnc-api:pilot}
+
+  migrate:
+    image: ${SPNC_API_IMAGE:-spnc-api:pilot}
+
+  worker:
+    image: ${SPNC_API_IMAGE:-spnc-api:pilot}
+    profiles:
+      - local-only-unisolated-judge
+
+  reconciler:
+    image: ${SPNC_API_IMAGE:-spnc-api:pilot}
+
+  signal-scheduler:
+    image: ${SPNC_API_IMAGE:-spnc-api:pilot}
+
+  exam-scheduler:
+    image: ${SPNC_API_IMAGE:-spnc-api:pilot}
+
+  postgres:
+    ports:
+      - "${CORE_PRIVATE_IP:?Set CORE_PRIVATE_IP to the core VM private IP}:5432:5432"
+
+  redis:
+    ports:
+      - "${CORE_PRIVATE_IP:?Set CORE_PRIVATE_IP to the core VM private IP}:6379:6379"
+
+  minio:
+    ports:
+      - "${CORE_PRIVATE_IP:?Set CORE_PRIVATE_IP to the core VM private IP}:9000:9000"

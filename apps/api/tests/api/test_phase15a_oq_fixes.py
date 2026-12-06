@@ -166,7 +166,8 @@ def _age_session(sid, hours, trace_hours=None):
 def _ingest(h, sid):
     client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": [{
         "sequence_number": 1, "event_type": "EDITOR_CHANGED", "client_timestamp": datetime.now(timezone.utc).isoformat(),
-        "payload": {}}]}, headers=h)
+        "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                    "text": "x", "editor_version": "1", "input_source": "typing"}}]}, headers=h)
 
 
 def test_stale_practice_sessions_are_abandoned(db, world):

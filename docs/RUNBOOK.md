@@ -89,7 +89,9 @@ The core stack (API, PostgreSQL, Redis, MinIO, reconciler, schedulers) runs **wi
    ```
 6. **Check:** submit a practice solution and confirm the worker log shows the job and the submission ends `COMPLETED`. `docker inspect` on a running sandbox should show `"Runtime": "runsc"`.
 
-Add more judge VMs to scale; each pulls jobs from the same Redis queue, and the CAS fencing (Phase 07/10A) keeps one result per job.
+Workers consume runs from `judge_queue` and submissions from `judge_submissions`. Each worker alternates when both queues have jobs. Each queue retains FIFO order. A worker finishes its current job before taking the next one. CAS fencing (Phase 07/10A) keeps one result per job. Update workers before switching producers to the new submission queue. Reapply the worker role grants if using the restricted database account.
+
+C++ compilation uses a private build volume per job and a separate time budget (`JUDGE_COMPILE_TIME_LIMIT_SECONDS`, default 20). Each test starts a new container and mounts the compiled program read-only. Run and Submit both apply the problem limits capped by the worker configuration. Reported time includes launching the student process inside the language image. Reported memory is peak process RSS from Linux. A missing measurement is stored as null. The container memory limit also covers the judge monitor.
 
 ## 9. Backup and restore (docs/44)
 A backup **set** is one directory `spnc-<UTC time>` holding `db.dump` (PostgreSQL, `pg_dump` custom format), `blobs/` (every snapshot blob the dump references) and `manifest.json` (alembic revision, row count per table, SHA-256 of the dump and of every blob). The key list and the dump come from one database snapshot, and every blob is hash-checked, so a set never restores rows that point at missing code.
@@ -159,6 +161,7 @@ docker compose exec api python -m app.cli retention-purge --apply     # delete (
 - After a restore (§9.4) from a set older than a purge, the purged rows come back: run the purge again.
 
 ## 11. Web client (docs/46)
+- V1 không cho đọc hoặc ghi scratchpad qua API; dữ liệu cũ không bị xóa. `PROBLEM_OPENED` được ghi ngay trước khi hiện đề, `RUN_CLICKED` khi bấm chạy, kể cả khi yêu cầu sau đó thất bại. Trình duyệt chờ lưu sự kiện vào bộ nhớ cục bộ trước khi hiện đề hoặc gửi lượt chạy; nếu lưu thất bại sẽ báo lỗi. Khoảng đến lần chạy đầu được tính từ giờ thiết bị cho hai sự kiện cùng mã đồng hồ. Nếu không tính được, giao diện cho biết chưa ghi nhận bấm chạy, thiếu mốc, thiếu hoặc khác mã đồng hồ, hoặc giờ thiết bị không nhất quán; không ước đoán thời gian. Log chưa gửi được gửi lại khi có kết nối; kết quả chạy đã được máy chủ ghi vẫn hiện trong dòng thời gian nếu trình duyệt không gửi được sự kiện kết quả. Không thể bảo đảm lưu một sự kiện nếu thiết bị mất nguồn trước khi giao dịch lưu cục bộ hoàn tất.
 - **In the stack:** the `web` service serves the built SPA and proxies `/api/` (REST and the WebSocket) to `api`, so the browser uses one origin and no CORS is needed. Open `http://127.0.0.1:${WEB_PORT:-8080}`. `/docs`, `/health`, `/ready` and the metrics port are not reachable through it; use the API port for them.
 - **Development:** from `apps/web`, `npm ci` once, then `npm run dev` (Vite on `http://127.0.0.1:5173`, proxying `/api` to `SPNC_API_TARGET`, default `http://127.0.0.1:8000`).
 - **Checks:** `npm run lint`, `npm run typecheck`, `npm test` (Vitest, trace module), `npm run build`.

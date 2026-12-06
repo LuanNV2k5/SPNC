@@ -10,6 +10,7 @@ export interface ProblemFilters {
   difficulty?: "EASY" | "MEDIUM" | "HARD";
   language?: "CPP17" | "PYTHON3";
   visibility?: "PRIVATE" | "CLASS" | "PUBLIC";
+  search?: string;
 }
 
 export const problemKeys = {

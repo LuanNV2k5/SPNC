@@ -164,6 +164,21 @@ def list_class_members(
     return {"items": items, "total": total, "page": page, "size": size}
 
 
+@router.get(
+    "/classes/{class_id}/members/{student_id}",
+    response_model=MemberResponse,
+    tags=["classes"],
+    summary="Get one class member (Teacher owner only)",
+)
+def get_class_member(
+    class_id: uuid.UUID,
+    student_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    return svc.get_class_member(db, owner=current_user, class_id=class_id, student_id=student_id)
+
+
 @router.delete(
     "/classes/{class_id}/members/{student_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -266,12 +281,13 @@ def list_problems(
     difficulty: Optional[Literal["EASY", "MEDIUM", "HARD"]] = Query(None),
     language: Optional[Literal["CPP17", "PYTHON3"]] = Query(None),
     visibility: Optional[Literal["PRIVATE", "CLASS", "PUBLIC"]] = Query(None),
+    search: Optional[str] = Query(None, max_length=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_teacher),
 ):
     page, size, skip = _paginate(page, size)
     items, total = svc.list_problems(db, owner=current_user, skip=skip, limit=size,
-                                     difficulty=difficulty, language=language, visibility=visibility)
+                                     difficulty=difficulty, language=language, visibility=visibility, search=search)
     return {"items": items, "total": total, "page": page, "size": size}
 
 

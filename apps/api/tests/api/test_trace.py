@@ -18,6 +18,7 @@ from app.db.session import get_db
 from app.core.security import get_password_hash
 from app.models.user import User, AccountStatus
 from app.models.trace import TraceEventType
+from app.services.storage import StorageUnavailable, storage_adapter
 from alembic.config import Config
 from alembic import command
 
@@ -105,7 +106,8 @@ def _create_trace_event(seq: int):
         "sequence_number": seq,
         "event_type": TraceEventType.EDITOR_CHANGED.value,
         "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "payload": {"content": f"code changes {seq}"}
+        "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                    "text": f"code changes {seq}", "editor_version": str(seq), "input_source": "typing"}
     }
 
 def _setup_session(db):
@@ -174,7 +176,7 @@ def test_t04_concurrency_conflict(db_session):
     req1 = {"events": [_create_trace_event(1)]}
     
     req2 = {"events": [_create_trace_event(1)]}
-    req2["events"][0]["payload"] = {"content": "DIFFERENT CONTENT"}
+    req2["events"][0]["payload"]["text"] = "DIFFERENT CONTENT"
     
     r1 = client.post(f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch", headers=_auth(s_tok), json=req1)
     r2 = client.post(f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch", headers=_auth(s_tok), json=req2)
@@ -226,7 +228,7 @@ def test_t05c_conflicting_content_still_rejected(db_session):
     url = f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch"
     ev = _create_trace_event(1)
     assert client.post(url, headers=_auth(s_tok), json={"events": [ev]}).status_code == 200
-    changed = {**ev, "payload": {"different": True}}
+    changed = {**ev, "payload": {**ev["payload"], "text": "different"}}
     assert client.post(url, headers=_auth(s_tok), json={"events": [changed]}).status_code == 409
     # Mixed batch: one new + one conflicting -> nothing from it is stored
     r = client.post(url, headers=_auth(s_tok), json={"events": [_create_trace_event(2), changed]})
@@ -257,6 +259,115 @@ def test_s01_snapshot(db_session):
     assert r.json()["reason"] == "RUN"
     assert r.json()["object_key"].startswith(f"snapshots/{session_id}")
 
+
+def test_editor_changed_rejects_full_source_and_malformed_diffs(db_session):
+    _, _, _, token, _, _, session_id = _setup_session(db_session)
+    url = f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch"
+    invalid = [
+        {"content": "print(1)"},
+        {**_create_trace_event(1)["payload"], "range_offset": -1},
+        {**_create_trace_event(1)["payload"], "operation_type": "DELETE"},
+        {**_create_trace_event(1)["payload"], "source_code": "print(1)"},
+    ]
+    for payload in invalid:
+        event = {**_create_trace_event(1), "payload": payload}
+        response = client.post(url, headers=_auth(token), json={"events": [event]})
+        assert response.status_code == 422, response.text
+        assert response.json()["error_code"] == "EDITOR_PAYLOAD_INVALID"
+    assert client.get(f"/api/v1/my/coding-sessions/{session_id}/trace-state", headers=_auth(token)).json()["highest_contiguous_sequence"] == 0
+
+
+def test_student_recovers_only_own_active_snapshot(db_session):
+    _, _, _, token, _, _, session_id = _setup_session(db_session)
+    url = f"/api/v1/my/coding-sessions/{session_id}/latest-snapshot"
+    assert client.get(url, headers=_auth(token)).status_code == 404
+    snapshot = client.post(f"/api/v1/my/coding-sessions/{session_id}/snapshots", headers=_auth(token), json={
+        "reason": "CHECKPOINT", "language": "PYTHON3", "source_code": "print(42)\n", "line_count": 1,
+    }).json()
+    recovered = client.get(url, headers=_auth(token))
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["snapshot"]["id"] == snapshot["id"]
+    assert recovered.json()["source_code"] == "print(42)\n"
+    _make_user(db_session, "other_student", "STUDENT")
+    assert client.get(url, headers=_auth(_login("other_student"))).status_code == 403
+    end = client.post(f"/api/v1/my/practice/sessions/{session_id}/end", headers=_auth(token), json={})
+    assert end.status_code == 200, end.text
+    assert client.get(url, headers=_auth(token)).status_code == 409
+
+
+def test_recovery_does_not_fabricate_missing_snapshot_content(db_session, monkeypatch):
+    _, _, _, token, _, _, session_id = _setup_session(db_session)
+    url = f"/api/v1/my/coding-sessions/{session_id}/latest-snapshot"
+    snapshot = client.post(f"/api/v1/my/coding-sessions/{session_id}/snapshots", headers=_auth(token), json={
+        "reason": "CHECKPOINT", "language": "PYTHON3", "source_code": "x = 1\n", "line_count": 1,
+    }).json()
+    storage_adapter.delete_code_snapshot(snapshot["object_key"])
+    missing = client.get(url, headers=_auth(token))
+    assert missing.status_code == 503
+    assert missing.json()["error_code"] == "SNAPSHOT_CONTENT_MISSING"
+    monkeypatch.setattr(storage_adapter, "exists_code_snapshot", lambda _: (_ for _ in ()).throw(StorageUnavailable("down")))
+    unavailable = client.get(url, headers=_auth(token))
+    assert unavailable.status_code == 503
+    assert unavailable.json()["error_code"] == "STORAGE_UNAVAILABLE"
+
+
+def test_session_recovery_replays_trace_without_snapshot_and_blocks_gaps(db_session):
+    _, _, _, token, _, _, session_id = _setup_session(db_session)
+    url = f"/api/v1/my/coding-sessions/{session_id}/recovery"
+    assert client.get(url, headers=_auth(token)).json() == {
+        "source_code": "", "source": "EMPTY", "last_sequence_number": 0,
+    }
+    events = [_create_trace_event(1), _create_trace_event(2)]
+    events[0]["payload"].update(text="a = 1\n", range_offset=0)
+    events[1]["payload"].update(text="print(a)\n", range_offset=6)
+    response = client.post(f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch", headers=_auth(token), json={"events": events})
+    assert response.status_code == 200, response.text
+    recovered = client.get(url, headers=_auth(token))
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["source_code"] == "a = 1\nprint(a)\n"
+    assert recovered.json()["source"] == "TRACE"
+
+    gap = _create_trace_event(4)
+    assert client.post(f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch", headers=_auth(token), json={"events": [gap]}).status_code == 200
+    blocked = client.get(url, headers=_auth(token))
+    assert blocked.status_code == 409 and blocked.json()["error_code"] == "RECOVERY_TRACE_INCOMPLETE"
+    saved = client.post(f"/api/v1/my/coding-sessions/{session_id}/snapshots", headers=_auth(token), json={
+        "reason": "CHECKPOINT", "language": "PYTHON3", "source_code": "a = 1\nprint(a)\n", "line_count": 2,
+    })
+    assert saved.status_code == 200, saved.text
+    blocked_with_snapshot = client.get(url, headers=_auth(token))
+    assert blocked_with_snapshot.status_code == 409
+    assert blocked_with_snapshot.json()["error_code"] == "RECOVERY_TRACE_INCOMPLETE"
+
+
+def test_recovery_rejects_editor_diff_that_splits_utf16_pair():
+    from app.services.trace import _apply_editor_diff
+    assert _apply_editor_diff("😀", {"range_offset": 2, "range_length": 0, "text": "x"}) == "😀x"
+    with pytest.raises(ValueError):
+        _apply_editor_diff("😀", {"range_offset": 1, "range_length": 1, "text": "x"})
+
+
+def test_session_recovery_replays_edits_after_checkpoint(db_session):
+    _, _, _, token, _, _, session_id = _setup_session(db_session)
+    url = f"/api/v1/my/coding-sessions/{session_id}/recovery"
+    snapshot = client.post(f"/api/v1/my/coding-sessions/{session_id}/snapshots", headers=_auth(token), json={
+        "reason": "CHECKPOINT", "language": "PYTHON3", "source_code": "print(1)\n", "line_count": 1,
+    })
+    assert snapshot.status_code == 200, snapshot.text
+    checkpoint = {"sequence_number": 1, "event_type": "SESSION_CHECKPOINT",
+                  "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                  "payload": {"code_snapshot_id": snapshot.json()["id"]}}
+    edited = _create_trace_event(2)
+    edited["payload"].update(operation_type="REPLACE", range_offset=6, range_length=1, text="42")
+    response = client.post(f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch", headers=_auth(token), json={"events": [checkpoint, edited]})
+    assert response.status_code == 200, response.text
+    recovered = client.get(url, headers=_auth(token))
+    assert recovered.status_code == 200, recovered.text
+    assert recovered.json()["source_code"] == "print(42)\n"
+    assert recovered.json()["source"] == "TRACE"
+    _make_user(db_session, "recovery_other", "STUDENT")
+    assert client.get(url, headers=_auth(_login("recovery_other"))).status_code == 403
+
 import pytest
 import uuid
 from app.models.session import SessionStatus
@@ -272,119 +383,20 @@ def test_N01_get_empty_scratchpad(db_session):
     error_code = data.get("detail", {}).get("error_code") if "detail" in data else data.get("error_code")
     assert error_code == "NOT_FOUND"
 
-def test_N02_put_scratchpad_active_session(db_session):
-    _, _, _, s_tok, _, _, session_id = _setup_session(db_session)
-    payload = {
-        "content": "some test notes",
-        "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
-    }
-    resp = client.put(
-        f"/api/v1/my/coding-sessions/{session_id}/scratchpad",
-        headers=_auth(s_tok),
-        json=payload
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["content"] == "some test notes"
-    assert data["revision_sequence"] == 1
+def test_v1_scratchpad_is_disabled_for_students_and_teachers(db_session):
+    from sqlalchemy import func, select
+    from app.models.trace import ScratchpadRevision
+    _, student, teacher_token, student_token, class_id, _, session_id = _setup_session(db_session)
+    mine = f"/api/v1/my/coding-sessions/{session_id}/scratchpad"
+    teacher = f"/api/v1/classes/{class_id}/students/{student.id}/sessions/{session_id}/scratchpad"
+    before = db_session.scalar(select(func.count(ScratchpadRevision.id)))
+    payload = {"content": "private notes", "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    assert client.put(mine, headers=_auth(student_token), json=payload).status_code == 404
+    assert client.get(mine, headers=_auth(student_token)).status_code == 404
+    assert client.get(teacher, headers=_auth(teacher_token)).status_code == 404
+    assert client.get(teacher + "/history", headers=_auth(teacher_token)).status_code == 404
+    assert db_session.scalar(select(func.count(ScratchpadRevision.id))) == before
 
-def test_N03_put_exact_duplicate_scratchpad(db_session):
-    _, _, _, s_tok, _, _, session_id = _setup_session(db_session)
-    payload = {
-        "content": "some test notes", # same as N02 (assuming same test state or we'll just run it)
-        "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
-    }
-    resp1 = client.put(
-        f"/api/v1/my/coding-sessions/{session_id}/scratchpad",
-        headers=_auth(s_tok),
-        json=payload
-    )
-    assert resp1.status_code == 200
-    
-    resp2 = client.put(
-        f"/api/v1/my/coding-sessions/{session_id}/scratchpad",
-        headers=_auth(s_tok),
-        json=payload
-    )
-    assert resp2.status_code == 200
-    assert resp1.json()["revision_sequence"] == resp2.json()["revision_sequence"] # same sequence
-
-def test_N04_put_new_content_scratchpad(db_session):
-    _, _, _, s_tok, _, _, session_id = _setup_session(db_session)
-    payload = {
-        "content": "some test notes",
-        "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
-    }
-    client.put(
-        f"/api/v1/my/coding-sessions/{session_id}/scratchpad",
-        headers=_auth(s_tok),
-        json=payload
-    )
-    
-    payload2 = {
-        "content": "some NEW notes",
-        "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
-    }
-    resp = client.put(
-        f"/api/v1/my/coding-sessions/{session_id}/scratchpad",
-        headers=_auth(s_tok),
-        json=payload2
-    )
-    assert resp.status_code == 200
-    assert resp.json()["revision_sequence"] > 1
-    assert resp.json()["content"] == "some NEW notes"
-
-def test_N05_put_scratchpad_inactive_session(db_session):
-    _, _, _, s_tok, _, _, session_id = _setup_session(db_session)
-    from app.models.session import CodingSession
-    test_session = db_session.get(CodingSession, session_id)
-    test_session.status = SessionStatus.ENDED.value
-    db_session.commit()
-    
-    payload = {
-        "content": "try to mutate after end",
-        "client_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
-    }
-    resp = client.put(
-        f"/api/v1/my/coding-sessions/{session_id}/scratchpad",
-        headers=_auth(s_tok),
-        json=payload
-    )
-    assert resp.status_code == 403
-    data = resp.json()
-    error_code = data.get("detail", {}).get("error_code") if isinstance(data.get("detail"), dict) else data.get("error_code")
-    assert error_code == "SESSION_NOT_ACTIVE"
-
-def test_N06_teacher_read_scratchpad(db_session):
-    _, s, t_tok, _, cls_id, _, session_id = _setup_session(db_session)
-    # write as student first
-    from app.repositories.trace import save_scratchpad_revision
-    save_scratchpad_revision(db_session, session_id, "for the teacher", datetime.datetime.now(datetime.timezone.utc), "fp123")
-    save_scratchpad_revision(db_session, session_id, "second rev for teacher", datetime.datetime.now(datetime.timezone.utc), "fp456")
-    db_session.commit()
-    
-    resp = client.get(
-        f"/api/v1/classes/{cls_id}/students/{s.id}/sessions/{session_id}/scratchpad",
-        headers=_auth(t_tok)
-    )
-    assert resp.status_code == 200
-    assert resp.json()["content"] == "second rev for teacher"
-
-def test_N07_teacher_read_scratchpad_history(db_session):
-    _, s, t_tok, _, cls_id, _, session_id = _setup_session(db_session)
-    from app.repositories.trace import save_scratchpad_revision
-    save_scratchpad_revision(db_session, session_id, "rev 1", datetime.datetime.now(datetime.timezone.utc), "fp1")
-    save_scratchpad_revision(db_session, session_id, "rev 2", datetime.datetime.now(datetime.timezone.utc), "fp2")
-    db_session.commit()
-    
-    resp = client.get(
-        f"/api/v1/classes/{cls_id}/students/{s.id}/sessions/{session_id}/scratchpad/history",
-        headers=_auth(t_tok)
-    )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["total"] >= 2
-    assert len(data["items"]) >= 2
 
 def test_X01_transaction_boundary_trace_service(db_session):
     _, _, _, s_tok, _, _, session_id = _setup_session(db_session)
@@ -394,7 +406,7 @@ def test_X01_transaction_boundary_trace_service(db_session):
     
     # attempt to insert event 2 and a conflicting event 1
     conflict_event = _create_trace_event(1)
-    conflict_event["payload"]["content"] = "CONFLICTING CONTENT"
+    conflict_event["payload"]["text"] = "CONFLICTING CONTENT"
     req2 = {"events": [_create_trace_event(2), conflict_event]}
     resp = client.post(f"/api/v1/my/coding-sessions/{session_id}/trace-events/batch", headers=_auth(s_tok), json=req2)
     assert resp.status_code == 409

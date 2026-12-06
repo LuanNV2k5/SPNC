@@ -140,6 +140,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/observation/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observe Sessions */
+        get: operations["observe_sessions_api_v1_admin_observation_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/observation/sessions/{session_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observe Timeline */
+        get: operations["observe_timeline_api_v1_admin_observation_sessions__session_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/observation/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observe Signals */
+        get: operations["observe_signals_api_v1_admin_observation_signals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings": {
         parameters: {
             query?: never;
@@ -156,6 +207,23 @@ export interface paths {
         head?: never;
         /** Update Settings */
         patch: operations["update_settings_api_v1_admin_settings_patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get System Statistics */
+        get: operations["get_system_statistics_api_v1_admin_statistics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/users": {
@@ -192,6 +260,23 @@ export interface paths {
         head?: never;
         /** Update User */
         patch: operations["update_user_api_v1_admin_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset User Password */
+        post: operations["reset_user_password_api_v1_admin_users__user_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/annotations": {
@@ -312,7 +397,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Profile */
+        patch: operations["update_profile_api_v1_auth_me_patch"];
         trace?: never;
     };
     "/api/v1/auth/refresh": {
@@ -427,7 +513,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get one class member (Teacher owner only) */
+        get: operations["get_class_member_api_v1_classes__class_id__members__student_id__get"];
         put?: never;
         post?: never;
         /** [P05-C07] Remove student from class (Teacher owner only) */
@@ -497,40 +584,6 @@ export interface paths {
         };
         /** [P09-O05] Run history of a session (class-scoped) */
         get: operations["list_session_runs_api_v1_classes__class_id__students__student_id__sessions__session_id__runs_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/classes/{class_id}/students/{student_id}/sessions/{session_id}/scratchpad": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** [P06-N08] View current scratchpad (Teacher) */
-        get: operations["get_teacher_scratchpad_api_v1_classes__class_id__students__student_id__sessions__session_id__scratchpad_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/classes/{class_id}/students/{student_id}/sessions/{session_id}/scratchpad/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** [P06-N08-History] View scratchpad history (Teacher) */
-        get: operations["get_teacher_scratchpad_history_api_v1_classes__class_id__students__student_id__sessions__session_id__scratchpad_history_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -639,6 +692,23 @@ export interface paths {
         head?: never;
         /** [P09-B01] Change attention signal status (ACK / DISMISS / reopen) */
         patch: operations["change_signal_status_api_v1_classes__class_id__students__student_id__signals__signal_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/classes/{class_id}/students/{student_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeline of events across the student's visible sessions */
+        get: operations["get_student_timeline_api_v1_classes__class_id__students__student_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/exams": {
@@ -849,6 +919,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my/coding-sessions/{session_id}/latest-snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get own active session's latest saved code for device recovery */
+        get: operations["get_my_latest_snapshot_api_v1_my_coding_sessions__session_id__latest_snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my/coding-sessions/{session_id}/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recover own active session from saved source and accepted editor changes */
+        get: operations["recover_my_session_api_v1_my_coding_sessions__session_id__recovery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my/coding-sessions/{session_id}/runs": {
         parameters: {
             query?: never;
@@ -886,24 +990,6 @@ export interface paths {
          */
         get: operations["get_run_api_v1_my_coding_sessions__session_id__runs__run_id__get"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/my/coding-sessions/{session_id}/scratchpad": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** [P06-N01] Get current scratchpad (Student) */
-        get: operations["get_my_scratchpad_api_v1_my_coding_sessions__session_id__scratchpad_get"];
-        /** [P06-N02] Update scratchpad / checkpoint (Student) */
-        put: operations["update_my_scratchpad_api_v1_my_coding_sessions__session_id__scratchpad_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1446,8 +1532,12 @@ export interface components {
         AdminAuditLogResponse: {
             /** Action */
             action: string;
+            /** Actor Full Name */
+            actor_full_name?: string | null;
             /** Actor Id */
             actor_id: string | null;
+            /** Actor Username */
+            actor_username?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1483,11 +1573,15 @@ export interface components {
             is_active: boolean;
             /** Name */
             name: string;
+            /** Owner Full Name */
+            owner_full_name?: string | null;
             /**
              * Owner Id
              * Format: uuid
              */
             owner_id: string;
+            /** Owner Username */
+            owner_username?: string | null;
         };
         /** AdminClassListResponse */
         AdminClassListResponse: {
@@ -1499,6 +1593,34 @@ export interface components {
             size: number;
             /** Total */
             total: number;
+        };
+        /** AdminClassStatisticsItem */
+        AdminClassStatisticsItem: {
+            /** Academic Year */
+            academic_year: string;
+            /** Accepted Ratio */
+            accepted_ratio: number | null;
+            /** Accepted Submission Count */
+            accepted_submission_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Judged Submission Count */
+            judged_submission_count: number;
+            /** Latest Activity At */
+            latest_activity_at: string | null;
+            /** Manager Name */
+            manager_name: string;
+            /** Name */
+            name: string;
+            /** Session Count */
+            session_count: number;
+            /** Student Count */
+            student_count: number;
+            /** Submission Count */
+            submission_count: number;
         };
         /** AdminDashboardSummaryResponse */
         AdminDashboardSummaryResponse: {
@@ -1562,12 +1684,98 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** AdminExamStatisticsItem */
+        AdminExamStatisticsItem: {
+            /** Accepted Ratio */
+            accepted_ratio: number | null;
+            /** Accepted Submission Count */
+            accepted_submission_count: number;
+            /** Assigned Class Count */
+            assigned_class_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Judged Submission Count */
+            judged_submission_count: number;
+            /** Latest Activity At */
+            latest_activity_at: string | null;
+            /** Manager Name */
+            manager_name: string;
+            /** Participant Count */
+            participant_count: number;
+            /** Session Count */
+            session_count: number;
+            /** Status */
+            status: string;
+            /** Submission Count */
+            submission_count: number;
+            /** Title */
+            title: string;
+        };
+        /** AdminObservedSession */
+        AdminObservedSession: {
+            /** Class Names */
+            class_names: string[];
+            /** Context */
+            context: string;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Exam Title */
+            exam_title?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latest Activity At */
+            latest_activity_at?: string | null;
+            /** Latest Submission Verdict */
+            latest_submission_verdict?: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+            /** Problem Title */
+            problem_title: string;
+            /** Signal Count */
+            signal_count: number;
+            /** Status */
+            status: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Student Name */
+            student_name: string;
+            /** Username */
+            username: string;
+        };
         /** AdminRetentionHoldRequest */
         AdminRetentionHoldRequest: {
             /** Hold */
             hold: boolean;
             /** Reason */
             reason: string;
+        };
+        /** AdminSessionList */
+        AdminSessionList: {
+            /** Items */
+            items: components["schemas"]["AdminObservedSession"][];
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Total */
+            total: number;
         };
         /** AdminSettingsPatchRequest */
         AdminSettingsPatchRequest: {
@@ -1582,6 +1790,148 @@ export interface components {
             idle_threshold_minutes: number;
             /** Retention Days */
             retention_days: number;
+        };
+        /** AdminSignalItem */
+        AdminSignalItem: {
+            /** Class Names */
+            class_names: string[];
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Problem Title */
+            problem_title: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Signal Type */
+            signal_type: string;
+            /** Status */
+            status: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Student Name */
+            student_name: string;
+            /** Username */
+            username: string;
+        };
+        /** AdminSignalList */
+        AdminSignalList: {
+            /** Items */
+            items: components["schemas"]["AdminSignalItem"][];
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Total */
+            total: number;
+        };
+        /** AdminStatisticsSummary */
+        AdminStatisticsSummary: {
+            /** Accepted Ratio */
+            accepted_ratio: number | null;
+            /** Accepted Submission Count */
+            accepted_submission_count: number;
+            /** Entity Count */
+            entity_count: number;
+            /** Judged Submission Count */
+            judged_submission_count: number;
+            /** Session Count */
+            session_count: number;
+            /** Student Scope Count */
+            student_scope_count: number;
+            /** Submission Count */
+            submission_count: number;
+        };
+        /** AdminSystemStatisticsResponse */
+        AdminSystemStatisticsResponse: {
+            /**
+             * Classes
+             * @default []
+             */
+            classes: components["schemas"]["AdminClassStatisticsItem"][];
+            /**
+             * Exams
+             * @default []
+             */
+            exams: components["schemas"]["AdminExamStatisticsItem"][];
+            /** Group By */
+            group_by: string;
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            summary: components["schemas"]["AdminStatisticsSummary"];
+            /** Total */
+            total: number;
+        };
+        /** AdminTimeline */
+        AdminTimeline: {
+            /** Events */
+            events: components["schemas"]["AdminTraceEvent"][];
+            /** Limit */
+            limit: number;
+            session: components["schemas"]["AdminObservedSession"];
+            /** Signals */
+            signals: components["schemas"]["AdminSignalItem"][];
+            /** Skip */
+            skip: number;
+            /** Snapshots */
+            snapshots: {
+                [key: string]: unknown;
+            }[];
+            /** State */
+            state: {
+                [key: string]: number;
+            };
+            /** Total Events */
+            total_events: number;
+        };
+        /** AdminTraceEvent */
+        AdminTraceEvent: {
+            /**
+             * Client Timestamp
+             * Format: date-time
+             */
+            client_timestamp: string;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Sequence Number */
+            sequence_number: number;
+            /**
+             * Server Timestamp
+             * Format: date-time
+             */
+            server_timestamp: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
         };
         /** AdminUserCreateRequest */
         AdminUserCreateRequest: {
@@ -1642,6 +1992,11 @@ export interface components {
             size: number;
             /** Total */
             total: number;
+        };
+        /** AdminUserPasswordResetRequest */
+        AdminUserPasswordResetRequest: {
+            /** Temporary Password */
+            temporary_password: string;
         };
         /** AdminUserPatchRequest */
         AdminUserPatchRequest: {
@@ -2188,6 +2543,8 @@ export interface components {
         };
         /** ObservedSessionItem */
         ObservedSessionItem: {
+            /** Consecutive Run Failures */
+            consecutive_run_failures?: number | null;
             /** Context */
             context: string;
             /** Ended At */
@@ -2200,6 +2557,10 @@ export interface components {
             final_loc?: number | null;
             /** First Code At */
             first_code_at?: string | null;
+            /** First Run Delay Reason */
+            first_run_delay_reason?: ("NO_CLICK" | "MISSING_CLICK" | "MISSING_OPEN" | "CLOCK_MISSING" | "CLOCK_MISMATCH" | "CLOCK_REVERSED") | null;
+            /** First Run Delay Seconds */
+            first_run_delay_seconds?: number | null;
             /**
              * Id
              * Format: uuid
@@ -2331,6 +2692,11 @@ export interface components {
             /** Output Format */
             output_format?: string | null;
             /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
+            /**
              * Supported Languages
              * @default [
              *       "CPP17",
@@ -2393,6 +2759,11 @@ export interface components {
              * Format: uuid
              */
             owner_id: string;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /** Supported Languages */
             supported_languages: string[];
             /** Time Limit Ms */
@@ -2421,6 +2792,8 @@ export interface components {
             memory_limit_mb?: number | null;
             /** Output Format */
             output_format?: string | null;
+            /** Require Io Explanation */
+            require_io_explanation?: boolean | null;
             /** Supported Languages */
             supported_languages?: string[] | null;
             /** Time Limit Ms */
@@ -2429,6 +2802,13 @@ export interface components {
             title?: string | null;
             /** Visibility */
             visibility?: string | null;
+        };
+        /** ProfileUpdateRequest */
+        ProfileUpdateRequest: {
+            /** Avatar Data */
+            avatar_data?: string | null;
+            /** Full Name */
+            full_name: string;
         };
         /** PublicationListResponse */
         PublicationListResponse: {
@@ -2574,53 +2954,6 @@ export interface components {
             /** Unit */
             unit: string;
         };
-        /** ScratchpadHistoryResponse */
-        ScratchpadHistoryResponse: {
-            /** Items */
-            items: components["schemas"]["ScratchpadRevisionResponse"][];
-            /** Total */
-            total: number;
-        };
-        /** ScratchpadRequest */
-        ScratchpadRequest: {
-            /**
-             * Client Timestamp
-             * Format: date-time
-             */
-            client_timestamp: string;
-            /**
-             * Content
-             * @description Scratchpad content (max 50KB)
-             */
-            content: string;
-        };
-        /** ScratchpadRevisionResponse */
-        ScratchpadRevisionResponse: {
-            /**
-             * Client Timestamp
-             * Format: date-time
-             */
-            client_timestamp: string;
-            /** Content */
-            content: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Revision Sequence */
-            revision_sequence: number;
-            /**
-             * Server Timestamp
-             * Format: date-time
-             */
-            server_timestamp: string;
-            /**
-             * Session Id
-             * Format: uuid
-             */
-            session_id: string;
-        };
         /** SessionListResponse */
         SessionListResponse: {
             /** Items */
@@ -2631,6 +2964,18 @@ export interface components {
             size: number;
             /** Total */
             total: number;
+        };
+        /** SessionRecoveryResponse */
+        SessionRecoveryResponse: {
+            /** Last Sequence Number */
+            last_sequence_number: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "TRACE" | "SNAPSHOT" | "EMPTY";
+            /** Source Code */
+            source_code: string;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -2677,6 +3022,16 @@ export interface components {
              * Format: uuid
              */
             student_id: string;
+            /**
+             * Student Input Description
+             * @default
+             */
+            student_input_description: string;
+            /**
+             * Student Output Description
+             * @default
+             */
+            student_output_description: string;
             /** Termination Source */
             termination_source: string | null;
             /** Working Time Seconds */
@@ -2778,6 +3133,12 @@ export interface components {
          * @enum {string}
          */
         SnapshotReason: "RUN" | "SUBMIT" | "CHECKPOINT";
+        /** SnapshotRecoveryResponse */
+        SnapshotRecoveryResponse: {
+            snapshot: components["schemas"]["SnapshotResponse"];
+            /** Source Code */
+            source_code: string;
+        };
         /** SnapshotRef */
         SnapshotRef: {
             /**
@@ -2914,6 +3275,11 @@ export interface components {
             order_index: number;
             /** Output Format */
             output_format: string | null;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /** Samples */
             samples: components["schemas"]["ExamSampleCaseResponse"][];
             /** Supported Languages */
@@ -2942,6 +3308,36 @@ export interface components {
             submission_count: number;
             /** Username */
             username: string;
+        };
+        /** StudentTimelineEvent */
+        StudentTimelineEvent: {
+            /** Event Type */
+            event_type: string;
+            /** Problem Title */
+            problem_title: string;
+            /**
+             * Server Timestamp
+             * Format: date-time
+             */
+            server_timestamp: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Verdict */
+            verdict?: string | null;
+        };
+        /** StudentTimelineResponse */
+        StudentTimelineResponse: {
+            /** Items */
+            items: components["schemas"]["StudentTimelineEvent"][];
+            /** Page */
+            page: number;
+            /** Size */
+            size: number;
+            /** Total */
+            total: number;
         };
         /** SubmissionListResponse */
         SubmissionListResponse: {
@@ -3185,7 +3581,7 @@ export interface components {
          * TraceEventType
          * @enum {string}
          */
-        TraceEventType: "PROBLEM_OPENED" | "EDITOR_CHANGED" | "SNAPSHOT_CREATED" | "RUN_REQUESTED" | "RUN_COMPLETED" | "SUBMISSION_CREATED" | "SESSION_ENDED" | "SESSION_CHECKPOINT";
+        TraceEventType: "PROBLEM_OPENED" | "EDITOR_CHANGED" | "SNAPSHOT_CREATED" | "RUN_REQUESTED" | "RUN_CLICKED" | "RUN_REQUEST_FAILED" | "RUN_COMPLETED" | "SUBMISSION_CREATED" | "SESSION_ENDED" | "SESSION_CHECKPOINT" | "STUDENT_IO_DESCRIPTION_SAVED";
         /** TraceReplayResponse */
         TraceReplayResponse: {
             /** Items */
@@ -3212,6 +3608,8 @@ export interface components {
         };
         /** UserResponse */
         UserResponse: {
+            /** Avatar Data */
+            avatar_data?: string | null;
             /**
              * Email
              * Format: email
@@ -3292,6 +3690,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                search?: string | null;
             };
             header?: never;
             path?: never;
@@ -3499,6 +3898,111 @@ export interface operations {
             };
         };
     };
+    observe_sessions_api_v1_admin_observation_sessions_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                search?: string | null;
+                class_id?: string | null;
+                session_status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSessionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observe_timeline_api_v1_admin_observation_sessions__session_id__timeline_get: {
+        parameters: {
+            query?: {
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTimeline"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observe_signals_api_v1_admin_observation_signals_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                search?: string | null;
+                class_id?: string | null;
+                signal_status?: string | null;
+                signal_type?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSignalList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_settings_api_v1_admin_settings_get: {
         parameters: {
             query?: never;
@@ -3539,6 +4043,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_system_statistics_api_v1_admin_statistics_get: {
+        parameters: {
+            query?: {
+                group_by?: "class" | "exam";
+                page?: number;
+                size?: number;
+                search?: string | null;
+                entity_id?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSystemStatisticsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3660,6 +4201,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminUserPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_user_password_api_v1_admin_users__user_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserPasswordResetRequest"];
             };
         };
         responses: {
@@ -3952,6 +4528,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    update_profile_api_v1_auth_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4254,6 +4863,38 @@ export interface operations {
             };
         };
     };
+    get_class_member_api_v1_classes__class_id__members__student_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_student_api_v1_classes__class_id__members__student_id__delete: {
         parameters: {
             query?: never;
@@ -4402,75 +5043,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeacherRunListResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_teacher_scratchpad_api_v1_classes__class_id__students__student_id__sessions__session_id__scratchpad_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                class_id: string;
-                student_id: string;
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScratchpadRevisionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_teacher_scratchpad_history_api_v1_classes__class_id__students__student_id__sessions__session_id__scratchpad_history_get: {
-        parameters: {
-            query?: {
-                skip?: number;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                class_id: string;
-                student_id: string;
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScratchpadHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4685,6 +5257,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignalItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_student_timeline_api_v1_classes__class_id__students__student_id__timeline_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                class_id: string;
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentTimelineResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5217,6 +5824,68 @@ export interface operations {
             };
         };
     };
+    get_my_latest_snapshot_api_v1_my_coding_sessions__session_id__latest_snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotRecoveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recover_my_session_api_v1_my_coding_sessions__session_id__recovery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionRecoveryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_runs_api_v1_my_coding_sessions__session_id__runs_get: {
         parameters: {
             query?: never;
@@ -5302,72 +5971,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_my_scratchpad_api_v1_my_coding_sessions__session_id__scratchpad_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScratchpadRevisionResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_my_scratchpad_api_v1_my_coding_sessions__session_id__scratchpad_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                session_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScratchpadRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScratchpadRevisionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6031,6 +6634,7 @@ export interface operations {
                 difficulty?: ("EASY" | "MEDIUM" | "HARD") | null;
                 language?: ("CPP17" | "PYTHON3") | null;
                 visibility?: ("PRIVATE" | "CLASS" | "PUBLIC") | null;
+                search?: string | null;
             };
             header?: never;
             path?: never;

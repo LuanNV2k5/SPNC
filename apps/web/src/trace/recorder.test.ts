@@ -33,6 +33,33 @@ const edit = (i: number) => ({
 });
 
 describe("TraceRecorder", () => {
+  it("waits for local storage before confirming a recorded click", async () => {
+    const store = await newStore();
+    const original = store.putEvent.bind(store);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    store.putEvent = async (event) => { await gate; await original(event); };
+    const recorder = await open(store, new FakeTraceServer(), { flushDelayMs: 10000 });
+    recorder.record("RUN_CLICKED", { clock_id: "clock" });
+    let persisted = false;
+    const done = recorder.persist().then(() => { persisted = true; });
+    await Promise.resolve();
+    expect(persisted).toBe(false);
+    release();
+    await done;
+    expect((await store.pending("s-1"))[0]?.event_type).toBe("RUN_CLICKED");
+    recorder.dispose();
+  });
+
+  it("rejects the persistence barrier when local storage fails", async () => {
+    const store = await newStore();
+    store.putEvent = async () => { throw new Error("storage unavailable"); };
+    const recorder = await open(store, new FakeTraceServer());
+    recorder.record("PROBLEM_OPENED");
+    await expect(recorder.persist()).rejects.toBeInstanceOf(RecorderStoppedError);
+    expect(recorder.status.error?.errorCode).toBe("TRACE_STORE_ERROR");
+    recorder.dispose();
+  });
   it("sends events in order, contiguous from 1, in batches of at most maxBatch", async () => {
     const server = new FakeTraceServer();
     const r = await open(await newStore(), server, { maxBatch: 25, flushThreshold: 1000 });

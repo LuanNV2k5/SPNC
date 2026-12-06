@@ -1,7 +1,9 @@
-import { Badge, Box, Button, Center, Code, Grid, Group, Loader, Paper, SegmentedControl, Stack, Text, Title, TypographyStylesProvider } from "@mantine/core";
+import { LoaderCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent } from "../../components/ui/card";
 import { difficultyLabel, languageLabel, t } from "../../i18n/vi";
 import { ErrorAlert } from "../../ui/ErrorAlert";
 import { useAuth } from "../auth/AuthContext";
@@ -9,7 +11,7 @@ import * as P from "./practiceApi";
 import { getTraceStore } from "./traceStore";
 import { Workspace } from "./Workspace";
 
-type View = { kind: "loading" } | { kind: "choose" } | { kind: "active"; session: P.Session; content: string };
+type View = { kind: "loading" } | { kind: "error" } | { kind: "choose" } | { kind: "active"; session: P.Session; content: string; recovered: boolean };
 
 /**
  * The statement is shown only once a session is open (docs/47 D7): `opened_at` is then the moment
@@ -20,49 +22,37 @@ function Statement({ problem, full }: { problem: P.Problem; full: boolean }) {
   const section = (label: string, text?: string | null) =>
     text ? (
       <div>
-        <Text fw={600}>{label}</Text>
-        <Text style={{ whiteSpace: "pre-wrap" }}>{text}</Text>
+        <h4 className="font-semibold">{label}</h4>
+        <p className="whitespace-pre-wrap">{text}</p>
       </div>
     ) : null;
   return (
-    <Stack gap="lg">
-      <Group>
-        <Title order={3} data-testid="problem-title">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-xl font-bold" data-testid="problem-title">
           {problem.title}
-        </Title>
-        {problem.difficulty && <Badge variant="light">{difficultyLabel[problem.difficulty] ?? problem.difficulty}</Badge>}
-      </Group>
-      <Group gap="xs"><Badge variant="outline" color="gray">{problem.time_limit_ms} ms</Badge><Badge variant="outline" color="gray">{problem.memory_limit_mb} MB</Badge></Group>
-      <Text size="sm" c="dimmed" style={{ display: "none" }}>
-        {t.problem.timeLimit}: {problem.time_limit_ms} ms · {t.problem.memoryLimit}: {problem.memory_limit_mb} MB
-      </Text>
-      {!full && <Text c="dimmed">{t.problem.statementAfterStart}</Text>}
+        </h2>
+        {problem.difficulty && <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{difficultyLabel[problem.difficulty] ?? problem.difficulty}</span>}
+      </div>
+      <div className="flex gap-2 text-xs text-slate-600"><span className="rounded-full border border-slate-200 px-3 py-1">{problem.time_limit_ms} ms</span><span className="rounded-full border border-slate-200 px-3 py-1">{problem.memory_limit_mb} MB</span></div>
+      {!full && <p className="text-slate-500">{t.problem.statementAfterStart}</p>}
       {full && (
-        <TypographyStylesProvider>
-          <Text style={{ whiteSpace: "pre-wrap" }} data-testid="problem-statement">
+          <p className="whitespace-pre-wrap" data-testid="problem-statement">
             {problem.description}
-          </Text>
-        </TypographyStylesProvider>
+          </p>
       )}
-      {full && <Box p="md" bg="gray.0" style={{ borderRadius: 10 }}>{section(t.problem.input, problem.input_format)}</Box>}
-      {full && <Box p="md" bg="gray.0" style={{ borderRadius: 10 }}>{section(t.problem.output, problem.output_format)}</Box>}
-      {full && <Box p="md" bg="gray.0" style={{ borderRadius: 10 }}>{section(t.problem.constraints, problem.constraints)}</Box>}
+      {full && problem.input_format && <div className="rounded-xl bg-slate-50 p-4">{section(t.problem.input, problem.input_format)}</div>}
+      {full && problem.output_format && <div className="rounded-xl bg-slate-50 p-4">{section(t.problem.output, problem.output_format)}</div>}
+      {full && problem.constraints && <div className="rounded-xl bg-slate-50 p-4">{section(t.problem.constraints, problem.constraints)}</div>}
       {full && samples.data && samples.data.items.length > 0 && (
         <div>
-          <Text fw={600}>{t.problem.samples}</Text>
+          <h4 className="font-semibold">{t.problem.samples}</h4>
           {samples.data.items.map((s) => (
-            <Grid key={s.order_index} gutter="xs">
-              <Grid.Col span={6}>
-                <Code block>{s.input_data}</Code>
-              </Grid.Col>
-              <Grid.Col span={6}>
-                <Code block>{s.expected_output}</Code>
-              </Grid.Col>
-            </Grid>
+            <div key={s.order_index} className="mt-2 grid gap-2 sm:grid-cols-2"><pre className="overflow-auto rounded-xl bg-slate-100 p-3 text-sm">{s.input_data}</pre><pre className="overflow-auto rounded-xl bg-slate-100 p-3 text-sm">{s.expected_output}</pre></div>
           ))}
         </div>
       )}
-    </Stack>
+    </div>
   );
 }
 
@@ -74,25 +64,29 @@ export function ProblemPage() {
   const [language, setLanguage] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState(false);
+  const [readySessionId, setReadySessionId] = useState<string | null>(null);
 
-  // docs/46 D10: resume only a session this browser holds data for; otherwise close it cleanly
+  // Resume the local draft first; another device can recover accepted server changes.
   const resolve = useCallback(async () => {
     setView({ kind: "loading" });
+    setError(null);
     try {
       const active = await P.findActiveSession(problemId);
       if (active) {
         const store = await getTraceStore();
-        const [meta, draft] = await Promise.all([store.getMeta(active.id), store.getDraft(active.id)]);
-        if (meta || draft) {
-          setView({ kind: "active", session: active, content: draft?.content ?? "" });
+        const draft = await store.getDraft(active.id);
+        if (draft) {
+          setView({ kind: "active", session: active, content: draft.content, recovered: false });
           return;
         }
-        await P.endSession(active.id).catch(() => undefined);
+        const saved = await P.recoverSession(active.id);
+        setView({ kind: "active", session: active, content: saved.source_code, recovered: saved.source !== "EMPTY" });
+        return;
       }
       setView({ kind: "choose" });
     } catch (err) {
       setError(err);
-      setView({ kind: "choose" });
+      setView({ kind: "error" });
     }
   }, [problemId]);
 
@@ -109,7 +103,7 @@ export function ProblemPage() {
     setError(null);
     try {
       const session = await P.startSession(problemId, chosen);
-      setView({ kind: "active", session, content: "" });
+      setView({ kind: "active", session, content: "", recovered: false });
     } catch (err) {
       setError(err);
     } finally {
@@ -117,43 +111,42 @@ export function ProblemPage() {
     }
   };
 
-  if (problem.isPending) return <Center py={80}><Loader /></Center>;
+  if (problem.isPending) return <div className="flex justify-center py-20" role="status" aria-label="Đang tải bài tập"><LoaderCircle className="animate-spin text-blue-600" /></div>;
   if (problem.error || !problem.data || !user) {
     return (
-      <Stack>
+      <div className="space-y-4">
         <ErrorAlert error={problem.error} />
-        <Button component={Link} to="/practice" variant="subtle">
-          {t.problem.backToList}
-        </Button>
-      </Stack>
+        <Button asChild variant="ghost"><Link to="/practice">{t.problem.backToList}</Link></Button>
+      </div>
     );
   }
 
   return (
-    <Stack gap="md">
-      <Button component={Link} to="/practice" variant="subtle" size="compact-sm" w="fit-content">← {t.problem.backToList}</Button>
-    <Grid gutter="xl" align="flex-start">
-      <Grid.Col span={{ base: 12, md: 5 }}>
-        <Paper className="surface-card" p={{ base: "md", sm: "xl" }} style={{ position: "sticky", top: 88 }}>
-          <Statement problem={problem.data} full={view.kind === "active"} />
-        </Paper>
-      </Grid.Col>
-      <Grid.Col span={{ base: 12, md: 7 }}>
+    <div className="space-y-4">
+      <Button asChild variant="ghost" size="sm"><Link to="/practice">{t.problem.backToList}</Link></Button>
+    <div className="grid items-start gap-6 md:grid-cols-[5fr_7fr]">
+      <div>
+        <Card className="md:sticky md:top-[88px]"><CardContent className="pt-6">
+          <Statement problem={problem.data} full={view.kind === "active" && readySessionId === view.session.id} />
+        </CardContent></Card>
+      </div>
+      <div>
         <ErrorAlert error={error} />
-        {view.kind === "loading" && <Loader />}
+        {view.kind === "loading" && <LoaderCircle className="animate-spin text-blue-600" role="status" aria-label="Đang tải phiên" />}
+        {view.kind === "error" && <Button onClick={() => void resolve()} variant="outline">Thử tải lại phiên</Button>}
         {view.kind === "choose" && (
-          <Paper className="surface-card" p={{ base: "lg", sm: 32 }}><Stack align="flex-start">
-            <Box><Title order={4}>Bắt đầu phiên làm bài</Title><Text c="dimmed" size="sm" mt={5}>{t.problem.chooseLanguage}</Text></Box>
-            <SegmentedControl value={chosen ?? ""} onChange={setLanguage} data={languages.map((l) => ({ value: l, label: languageLabel[l] ?? l }))} />
-            <Button onClick={() => void start()} loading={starting} data-testid="start-session" size="md">
+          <Card><CardContent className="space-y-4 pt-6">
+            <div><h3 className="text-lg font-bold">Bắt đầu phiên làm bài</h3><p className="mt-1 text-sm text-slate-500">{t.problem.chooseLanguage}</p></div>
+            <label htmlFor="practice-session-language" className="block text-sm font-semibold">{t.problem.chooseLanguage}</label><select id="practice-session-language" className="h-10 rounded-lg border border-input bg-white px-3 text-sm" value={chosen ?? ""} onChange={(event) => setLanguage(event.currentTarget.value)}>{languages.map((l) => <option key={l} value={l}>{languageLabel[l] ?? l}</option>)}</select>
+            <Button onClick={() => void start()} disabled={starting || !chosen} data-testid="start-session" size="lg">
               {t.problem.start}
             </Button>
-          </Stack></Paper>
+          </CardContent></Card>
         )}
         {view.kind === "active" && (
-          <Workspace key={view.session.id} session={view.session} userId={user.id} initialContent={view.content} onClosed={() => void resolve()} />
+          <Workspace key={view.session.id} session={view.session} userId={user.id} initialContent={view.content} requireIoExplanation={problem.data.require_io_explanation} onReady={setReadySessionId} recovered={view.recovered} onClosed={() => void resolve()} />
         )}
-      </Grid.Col>
-    </Grid></Stack>
+      </div>
+    </div></div>
   );
 }

@@ -83,7 +83,7 @@ def finalize_session(
         payload=payload,
     ))
 
-    return academic_repo.mark_session_terminated(
+    terminated = academic_repo.mark_session_terminated(
         db, session,
         status=status,
         termination_source=actor.value,
@@ -92,6 +92,15 @@ def finalize_session(
         working_time_seconds=working_time_seconds,
         final_code_snapshot_id=snapshot.id if snapshot else None,
     )
+    # The periodic signal scan only visits ACTIVE sessions. A quick end/submit can
+    # happen before its next pass, so persist this signal in the same transaction.
+    from app.services.judge.materializer import materialize_signal
+    from app.services.judge.signals import evaluate_fast_first_code
+
+    fast_signal = evaluate_fast_first_code(terminated, db)
+    if fast_signal is not None:
+        materialize_signal(db, fast_signal, commit=False)
+    return terminated
 
 
 def abandon_session(db: Session, session_id: uuid.UUID) -> CodingSession:

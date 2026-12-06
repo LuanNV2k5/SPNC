@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, request, test } from "@playwright/test";
 import { applyEditorChanges, type EditorChangedPayload } from "../src/trace/payloads";
 import {
   FINAL_PW,
@@ -35,7 +35,7 @@ test("AC-20A-02: forced password change before anything else, then the student h
   await page.getByLabel(/^Mật khẩu mới/).fill(FINAL_PW);
   await page.getByLabel("Nhập lại mật khẩu mới").fill(FINAL_PW);
   await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
-  await expect(page).toHaveURL(/\/practice$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("current-user")).toContainText(student.username);
   // A reload keeps the session (refresh token, docs/46 D7)
   await page.reload();
@@ -49,6 +49,7 @@ test("AC-20A-07: open, edit, checkpoint, run, submit; the server trace is contig
   const { problemId, classId } = await setupProblem(teacher, student);
 
   await uiLogin(page, student.username, FINAL_PW);
+  await page.getByRole("navigation", { name: "Chức năng" }).getByRole("link", { name: "Bài tập", exact: true }).click();
   await expect(page.getByTestId("problem-table")).toBeVisible();
   await page.goto(`/practice/problems/${problemId}`);
   await page.getByTestId("start-session").click();
@@ -120,6 +121,107 @@ test("AC-20A-08: edits made while ingest fails survive a reload with no gap and 
   expect(replay(events.slice(0, runAt))).toBe(await snapshotSource(teacher, classId, student.id, sessionId, runSnapshot));
 });
 
+test("V1: hiding the tab immediately persists the latest draft and flushes its trace", async ({ page }) => {
+  const admin = await adminToken();
+  const teacher = await createUser(admin, "TEACHER", true);
+  const student = await createUser(admin, "STUDENT", true);
+  const { problemId } = await setupProblem(teacher, student);
+
+  await uiLogin(page, student.username, FINAL_PW);
+  await expect(page.getByTestId("current-user")).toContainText(student.username);
+  await page.goto(`/practice/problems/${problemId}`);
+  await page.getByTestId("start-session").click();
+  await typeInEditor(page, "print('saved on hide')\n");
+  const sessionId = await latestSessionId(student, problemId);
+
+  // Simulate a browser backgrounding the page while the normal one-second draft
+  // throttle is still pending.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => page.evaluate(async (id) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("spnc-trace", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const content = await new Promise<string | undefined>((resolve, reject) => {
+      const request = db.transaction("drafts").objectStore("drafts").get(id);
+      request.onsuccess = () => resolve(request.result?.content);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return content;
+  }, sessionId)).toContain("saved on hide");
+  await waitTraceFlushed(page);
+
+  await page.reload();
+  await expect.poll(() => editorText(page)).toContain("saved on hide");
+});
+
+test("active practice session restores the latest server snapshot in a fresh browser profile", async ({ page }) => {
+  const admin = await adminToken();
+  const teacher = await createUser(admin, "TEACHER", true);
+  const student = await createUser(admin, "STUDENT", true);
+  const { problemId, classId } = await setupProblem(teacher, student);
+  const api = await request.newContext({ baseURL: process.env.SPNC_WEB_URL ?? "http://127.0.0.1:8080" });
+  const headers = { Authorization: `Bearer ${student.token}` };
+  const started = await api.post("/api/v1/my/practice/sessions", {
+    headers, data: { problem_id: problemId, language: "PYTHON3" },
+  });
+  expect(started.status(), await started.text()).toBe(201);
+  const sessionId = (await started.json()).id as string;
+  const saved = await api.post(`/api/v1/my/coding-sessions/${sessionId}/snapshots`, {
+    headers, data: { reason: "CHECKPOINT", language: "PYTHON3", source_code: "print(42)\n", line_count: 1 },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+  const traced = await api.post(`/api/v1/my/coding-sessions/${sessionId}/trace-events/batch`, {
+    headers, data: { events: [
+      { sequence_number: 1, event_type: "SESSION_CHECKPOINT", client_timestamp: new Date().toISOString(), payload: { code_snapshot_id: (await saved.json()).id } },
+      { sequence_number: 2, event_type: "EDITOR_CHANGED", client_timestamp: new Date().toISOString(), payload: {
+        operation_type: "REPLACE", range_offset: 6, range_length: 2, text: "43", editor_version: "2", input_source: "typing",
+      } },
+    ] },
+  });
+  expect(traced.status(), await traced.text()).toBe(200);
+
+  await uiLogin(page, student.username, FINAL_PW);
+  await expect(page.getByTestId("current-user")).toContainText(student.username);
+  await page.goto(`/practice/problems/${problemId}`);
+  await expect(page.getByText("Đã khôi phục mã từ máy chủ.", { exact: false })).toBeVisible();
+  await expect.poll(() => editorText(page)).toContain("print(43)");
+  await expect.poll(async () => (await serverTrace(teacher, classId, student.id, sessionId))
+    .some((event) => event.event_type === "SESSION_CHECKPOINT")).toBe(true);
+  await waitTraceFlushed(page);
+  const events = await serverTrace(teacher, classId, student.id, sessionId);
+  expectContiguous(events);
+  await api.dispose();
+});
+
+test("active practice session with trace but no snapshot restores the accepted code", async ({ page }) => {
+  const admin = await adminToken();
+  const teacher = await createUser(admin, "TEACHER", true);
+  const student = await createUser(admin, "STUDENT", true);
+  const { problemId } = await setupProblem(teacher, student);
+  const api = await request.newContext({ baseURL: process.env.SPNC_WEB_URL ?? "http://127.0.0.1:8080" });
+  const headers = { Authorization: `Bearer ${student.token}` };
+  const started = await api.post("/api/v1/my/practice/sessions", { headers, data: { problem_id: problemId, language: "PYTHON3" } });
+  expect(started.status(), await started.text()).toBe(201);
+  const sessionId = (await started.json()).id as string;
+  const traced = await api.post(`/api/v1/my/coding-sessions/${sessionId}/trace-events/batch`, {
+    headers, data: { events: [{ sequence_number: 1, event_type: "EDITOR_CHANGED", client_timestamp: new Date().toISOString(), payload: {
+      operation_type: "INSERT", range_offset: 0, range_length: 0, text: "print(42)\n", editor_version: "1", input_source: "typing",
+    } }] },
+  });
+  expect(traced.status(), await traced.text()).toBe(200);
+  await uiLogin(page, student.username, FINAL_PW);
+  await expect(page.getByTestId("current-user")).toContainText(student.username);
+  await page.goto(`/practice/problems/${problemId}`);
+  await expect.poll(() => editorText(page)).toContain("print(42)");
+  await api.dispose();
+});
+
 test("AC-20A-04/05: a teacher lands on the teacher home; a student page shows the backend 403 with a request id", async ({ page }) => {
   const admin = await adminToken();
   const teacher = await createUser(admin, "TEACHER", true);
@@ -150,4 +252,25 @@ test("docs/47 D10: a refresh whose response is lost (page reloaded mid-rotation)
   await expect(page.getByTestId("current-user")).toContainText(student.username);
   await page.reload();
   await expect(page.getByTestId("current-user")).toContainText(student.username);
+});
+
+test("student navigation on desktop and mobile", async ({ page }) => {
+  const student = await createUser(await adminToken(), "STUDENT", true);
+  await uiLogin(page, student.username, FINAL_PW);
+  const nav = page.getByRole("navigation", { name: "Chức năng" });
+  const labels = ["Trang chủ", "Bài tập", "Kỳ thi", "Lớp của tôi", "Tiến độ"];
+  await expect(nav.getByRole("link")).toHaveText(labels);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const label of labels) {
+      const link = nav.getByRole("link", { name: label, exact: true });
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    }
+    expect(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.getByRole("button", { name: "Menu tài khoản" }).click();
+    await expect(page.getByRole("menuitem", { name: "Hồ sơ cá nhân" })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
 });

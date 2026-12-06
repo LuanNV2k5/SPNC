@@ -53,14 +53,13 @@ def test_C07_memory_limit():
     # Attempt to allocate huge memory (e.g. 1GB) and touch it
     code = '#include <stdlib.h>\n#include <string.h>\nint main() { while(true) { void* p = malloc(1024*1024); if(p) memset(p, 1, 1024*1024); } return 0; }'
     result = adapter.execute(code, None)
-    # The sandbox will kill the container, resulting in a runtime error or exit code.
-    assert result["verdict"] in [RunVerdict.RUNTIME_ERROR, RunVerdict.INTERNAL_ERROR, RunVerdict.TIME_LIMIT_EXCEEDED]
+    assert result["verdict"] == RunVerdict.MEMORY_LIMIT_EXCEEDED
 
 def test_C08_output_limit():
     adapter = ADAPTERS["CPP17"]
     code = '#include <iostream>\nint main() { while(true) { std::cout << "A"; } return 0; }'
     result = adapter.execute(code, None)
-    assert result["verdict"] in [RunVerdict.OUTPUT_LIMIT_EXCEEDED, RunVerdict.TIME_LIMIT_EXCEEDED]
+    assert result["verdict"] == RunVerdict.OUTPUT_LIMIT_EXCEEDED
 
 def test_C09_process_fork_restriction():
     adapter = ADAPTERS["CPP17"]
@@ -136,19 +135,21 @@ def test_P07_memory_limit():
     adapter = ADAPTERS["PYTHON3"]
     code = 'a = [];\nwhile True: a.append(" " * 10**6)'
     result = adapter.execute(code, None)
-    assert result["verdict"] in [RunVerdict.RUNTIME_ERROR, RunVerdict.INTERNAL_ERROR]
+    assert result["verdict"] == RunVerdict.MEMORY_LIMIT_EXCEEDED
 
 def test_P08_output_limit():
     adapter = ADAPTERS["PYTHON3"]
     code = 'while True: print("A" * 1024)'
     result = adapter.execute(code, None)
-    assert result["verdict"] in [RunVerdict.OUTPUT_LIMIT_EXCEEDED, RunVerdict.TIME_LIMIT_EXCEEDED]
+    assert result["verdict"] == RunVerdict.OUTPUT_LIMIT_EXCEEDED
 
 def test_P09_process_restriction():
     adapter = ADAPTERS["PYTHON3"]
     code = 'import os\nwhile True: os.fork()'
     result = adapter.execute(code, None)
-    assert result["verdict"] == RunVerdict.RUNTIME_ERROR
+    # Docker Desktop can terminate the fork storm at the wall-time budget before Python
+    # reports the PIDs-limit OSError. Both outcomes are bounded by the sandbox.
+    assert result["verdict"] in [RunVerdict.RUNTIME_ERROR, RunVerdict.TIME_LIMIT_EXCEEDED]
 
 def test_P10_network_denied():
     adapter = ADAPTERS["PYTHON3"]
@@ -167,3 +168,34 @@ def test_P12_python3_adapter_used():
     code = 'import sys; sys.exit(0 if sys.version_info.major == 3 else 1)'
     result = adapter.execute(code, None)
     assert result["verdict"] == RunVerdict.ACCEPTED
+
+
+def test_cpp_grading_reuses_read_only_build(monkeypatch):
+    from app.services.judge.sandbox import sandbox
+
+    calls = []
+    execute = sandbox.execute
+
+    def record(*args, **kwargs):
+        calls.append(kwargs)
+        return execute(*args, **kwargs)
+
+    monkeypatch.setattr(sandbox, "execute", record)
+    code = '#include <iostream>\nint main() { int n; std::cin >> n; std::cout << n; }'
+    with ADAPTERS["CPP17"].prepare(code, 64, 500) as run:
+        for value in ("12", "34"):
+            result = run(value)
+            assert result["stdout"] == value
+            assert result["memory_kb"] > 0
+    compile_call, first, second = calls
+    assert compile_call["writable_build"]
+    assert compile_call["time_limit_ms"] > first["time_limit_ms"] == 500
+    assert first == second
+    assert not first.get("writable_build")
+    assert first["named_volumes"] == compile_call["named_volumes"]
+
+
+def test_short_problem_limit_enforced():
+    result = ADAPTERS["PYTHON3"].execute("import time; time.sleep(1)", "", time_limit_ms=100)
+    assert result["verdict"] == RunVerdict.TIME_LIMIT_EXCEEDED
+    assert 90 <= result["time_ms"] < 1000

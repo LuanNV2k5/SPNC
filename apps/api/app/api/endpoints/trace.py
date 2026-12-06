@@ -9,7 +9,7 @@ from app.api.deps import get_current_user, require_student, require_teacher
 from app.models.user import User, RoleEnum
 from app.schemas.trace import (
     TraceBatchRequest, TraceBatchResponse, TraceStateResponse,
-    TraceReplayResponse, SnapshotCreate, SnapshotResponse
+    TraceReplayResponse, SnapshotCreate, SnapshotResponse, SnapshotRecoveryResponse, SessionRecoveryResponse
 )
 from app.services import trace as svc
 
@@ -71,6 +71,34 @@ def create_my_snapshot(
 
 
 @router.get(
+    "/my/coding-sessions/{session_id}/latest-snapshot",
+    response_model=SnapshotRecoveryResponse,
+    dependencies=[Depends(require_student)],
+    summary="Get own active session's latest saved code for device recovery",
+)
+def get_my_latest_snapshot(
+    session_id: uuid.UUID = Path(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return svc.get_latest_student_snapshot(db, current_user, session_id)
+
+
+@router.get(
+    "/my/coding-sessions/{session_id}/recovery",
+    response_model=SessionRecoveryResponse,
+    dependencies=[Depends(require_student)],
+    summary="Recover own active session from saved source and accepted editor changes",
+)
+def recover_my_session(
+    session_id: uuid.UUID = Path(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return svc.recover_student_session(db, current_user, session_id)
+
+
+@router.get(
     "/classes/{class_id}/students/{student_id}/sessions/{session_id}/trace-events",
     response_model=TraceReplayResponse,
     dependencies=[Depends(require_teacher)],
@@ -117,10 +145,15 @@ def get_teacher_trace_state(
 
 from app.schemas.trace import ScratchpadRequest, ScratchpadRevisionResponse, ScratchpadHistoryResponse
 
+
+def _scratchpad_disabled():
+    raise HTTPException(status_code=404, detail={"error_code": "NOT_FOUND", "message": "Not available in V1"})
+
 @router.get(
     "/my/coding-sessions/{session_id}/scratchpad",
     response_model=ScratchpadRevisionResponse,
-    dependencies=[Depends(require_student)],
+    dependencies=[Depends(require_student), Depends(_scratchpad_disabled)],
+    include_in_schema=False,
     summary="[P06-N01] Get current scratchpad (Student)"
 )
 def get_my_scratchpad(
@@ -136,7 +169,8 @@ def get_my_scratchpad(
 @router.put(
     "/my/coding-sessions/{session_id}/scratchpad",
     response_model=ScratchpadRevisionResponse,
-    dependencies=[Depends(require_student)],
+    dependencies=[Depends(require_student), Depends(_scratchpad_disabled)],
+    include_in_schema=False,
     summary="[P06-N02] Update scratchpad / checkpoint (Student)"
 )
 def update_my_scratchpad(
@@ -150,7 +184,8 @@ def update_my_scratchpad(
 @router.get(
     "/classes/{class_id}/students/{student_id}/sessions/{session_id}/scratchpad",
     response_model=ScratchpadRevisionResponse,
-    dependencies=[Depends(require_teacher)],
+    dependencies=[Depends(require_teacher), Depends(_scratchpad_disabled)],
+    include_in_schema=False,
     summary="[P06-N08] View current scratchpad (Teacher)"
 )
 def get_teacher_scratchpad(
@@ -168,7 +203,8 @@ def get_teacher_scratchpad(
 @router.get(
     "/classes/{class_id}/students/{student_id}/sessions/{session_id}/scratchpad/history",
     response_model=ScratchpadHistoryResponse,
-    dependencies=[Depends(require_teacher)],
+    dependencies=[Depends(require_teacher), Depends(_scratchpad_disabled)],
+    include_in_schema=False,
     summary="[P06-N08-History] View scratchpad history (Teacher)"
 )
 def get_teacher_scratchpad_history(

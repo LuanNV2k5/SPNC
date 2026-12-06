@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from sqlalchemy import String, Boolean, ForeignKey, Integer, UniqueConstraint, CheckConstraint, DateTime, Index, text
+from sqlalchemy import String, Boolean, ForeignKey, Integer, UniqueConstraint, CheckConstraint, DateTime, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 
@@ -38,6 +38,8 @@ class CodingSession(Base, TimestampMixin):
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     first_code_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    student_input_description: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    student_output_description: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
 
     # Termination facts computed server-side at finalization (REQ-SIGNAL-001, REQ-TRACE-015)
     final_loc: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)

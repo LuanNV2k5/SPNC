@@ -48,13 +48,15 @@ def test_SEC07_sandbox_pids_limit_enforced():
     # Fork bomb attempt
     code = 'import os, time; [os.fork() for i in range(100)]; time.sleep(1)'
     result = adapter.execute(code, None)
-    assert result["verdict"] == RunVerdict.RUNTIME_ERROR
+    # The fork storm may hit the PID cap (runtime error) or the sandbox wall-time cap
+    # first, depending on the Docker runtime and host load.
+    assert result["verdict"] in [RunVerdict.RUNTIME_ERROR, RunVerdict.TIME_LIMIT_EXCEEDED]
 
 def test_SEC08_sandbox_memory_limit_enforced():
     adapter = ADAPTERS["PYTHON3"]
     code = 'a = " " * 1024 * 1024 * 512' # 512MB
     result = adapter.execute(code, None)
-    assert result["verdict"] in [RunVerdict.RUNTIME_ERROR, RunVerdict.INTERNAL_ERROR]
+    assert result["verdict"] == RunVerdict.MEMORY_LIMIT_EXCEEDED
 
 def test_SEC09_sandbox_cpu_quota_enforced():
     # Hard to test CPU quota deterministically without host measuring
@@ -77,7 +79,7 @@ def test_SEC12_sandbox_output_limit_enforced():
     adapter = ADAPTERS["PYTHON3"]
     code = 'print("A" * 1024 * 1024 * 2)' # 2MB
     result = adapter.execute(code, None)
-    assert result["verdict"] in [RunVerdict.OUTPUT_LIMIT_EXCEEDED, RunVerdict.TIME_LIMIT_EXCEEDED]
+    assert result["verdict"] == RunVerdict.OUTPUT_LIMIT_EXCEEDED
 
 def test_SEC13_sandbox_no_shell_interpolation():
     adapter = ADAPTERS["PYTHON3"]

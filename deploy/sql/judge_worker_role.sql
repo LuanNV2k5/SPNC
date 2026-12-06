@@ -22,7 +22,7 @@ GRANT USAGE ON SCHEMA public TO spnc_judge;
 GRANT SELECT ON problems, problem_test_cases, code_snapshots, exam_problems TO spnc_judge;
 
 -- The Phase 09C notify trigger on runs (runs as the invoking role) looks up the session's student
-GRANT SELECT (id, student_id) ON coding_sessions TO spnc_judge;
+GRANT SELECT (id, student_id, problem_id) ON coding_sessions TO spnc_judge;
 
 -- Judge jobs: claim (CAS on status/generation) and fenced result writes
 GRANT SELECT ON submissions, runs TO spnc_judge;

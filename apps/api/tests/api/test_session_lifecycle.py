@@ -31,7 +31,7 @@ from app.core.security import get_password_hash
 from app.models.user import User, AccountStatus
 from app.models.session import CodingSession, SessionStatus, TerminationSource
 from app.models.trace import TraceEvent, TraceEventType
-from app.models.observation import TraceSignalOutbox
+from app.models.observation import AttentionSignal, TraceSignalOutbox
 from app.repositories import trace as trace_repo
 from app.services import session_lifecycle
 from app.services.storage import storage_adapter
@@ -127,7 +127,9 @@ def practice(db):
 
 def _ingest(h, sid, seqs, event_type="EDITOR_CHANGED"):
     events = [{"sequence_number": n, "event_type": event_type,
-               "client_timestamp": datetime.now(timezone.utc).isoformat(), "payload": {"n": n}} for n in seqs]
+               "client_timestamp": datetime.now(timezone.utc).isoformat(),
+               "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
+                           "text": str(n), "editor_version": str(n), "input_source": "typing"}} for n in seqs]
     return client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": events}, headers=h)
 
 
@@ -189,6 +191,17 @@ def test_session_ended_is_not_enqueued_for_signals(db, practice):
     h, sid = practice
     _end(h, sid)
     assert db.scalars(select(TraceSignalOutbox).where(TraceSignalOutbox.session_id == uuid.UUID(sid))).all() == []
+
+
+def test_fast_first_code_survives_quick_session_end(db, practice):
+    h, sid = practice
+    assert _ingest(h, sid, [1]).status_code == 200
+    assert _end(h, sid).status_code == 200
+    signals = db.scalars(select(AttentionSignal).where(AttentionSignal.session_id == uuid.UUID(sid))).all()
+    fast = [signal for signal in signals if signal.signal_type == "FAST_FIRST_CODE"]
+    assert len(fast) == 1
+    assert fast[0].evidence["first_code_event_id"]
+    assert fast[0].evidence["delta_seconds"] <= fast[0].evidence["threshold_seconds"]
 
 
 # ---------------------------------------------------------------------------

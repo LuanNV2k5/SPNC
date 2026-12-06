@@ -11,7 +11,7 @@ from app.models.session import CodingSession, SessionStatus
 from app.models.trace import TraceEvent, TraceEventType, CodeSnapshot
 from app.models.problem import Problem, SupportedLanguage
 from app.models.class_org import Class, ClassMembership
-from app.models.run_submit import Run, RunVerdict, Submission
+from app.models.run_submit import Run, RunStatus, RunVerdict, Submission
 from app.services.judge.signals import (
     evaluate_idle_detected,
     evaluate_fast_first_code,
@@ -290,7 +290,7 @@ def test_rf_single_failure(db_session, setup_user_and_session):
     _, _, session = setup_user_and_session
     snap = _create_snapshot(db_session, session, "code", 1)
     
-    run = Run(session_id=session.id, snapshot_id=snap.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
+    run = Run(session_id=session.id, snapshot_id=snap.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
     db_session.add(run)
     db_session.commit()
     
@@ -303,15 +303,15 @@ def test_rf_qualifies(db_session, setup_user_and_session):
     
     # 3 failures, little code change
     s1 = _create_snapshot(db_session, session, "def x():\n  pass\n", 1)
-    r1 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
+    r1 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
     r1.testcase_results = {"compile_error_message": "Error on line 1"}
     
     s2 = _create_snapshot(db_session, session, "def x():\n  pass\n  ", 2)
-    r2 = Run(session_id=session.id, snapshot_id=s2.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=2)
+    r2 = Run(session_id=session.id, snapshot_id=s2.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=2)
     r2.testcase_results = {"compile_error_message": "Error on line 1"}
     
     s3 = _create_snapshot(db_session, session, "def x():\n  pass\n   ", 3)
-    r3 = Run(session_id=session.id, snapshot_id=s3.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3)
+    r3 = Run(session_id=session.id, snapshot_id=s3.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3)
     r3.testcase_results = {"compile_error_message": "Error on line 1"}
     
     db_session.add_all([r1, r2, r3])
@@ -320,7 +320,7 @@ def test_rf_qualifies(db_session, setup_user_and_session):
     signal = evaluate_repeated_failure(session, db_session)
     assert signal is not None
     assert signal.signal_type == SignalType.REPEATED_FAILURE
-    assert signal.rule_version == "1.1.0"
+    assert signal.rule_version == "1.2.0"
 
     # Canonical evidence contract (DCR SPNC_RF_RUN_EVIDENCE_CONTRACT / docs/01_DOMAIN.md §1.8)
     assert "problem_id" in signal.evidence
@@ -345,12 +345,9 @@ def test_rf_qualifies(db_session, setup_user_and_session):
     # Legacy diagnostic fields preserved for backward compatibility
     assert len(signal.evidence["run_ids"]) == 3
     assert len(signal.evidence["snapshot_ids"]) == 3
-    assert signal.evidence["failure_signature"] == "Error on line X"
     assert signal.evidence["session_id"] == str(session.id)
     assert signal.evidence["attempt_count"] == 3
     assert signal.evidence["last_run_at"] == signal.evidence["time_range_end"]
-    assert signal.evidence["configured_max_ratio"] == settings.SIGNAL_REPEATED_FAILURE_MAX_CODE_CHANGE_RATIO
-    assert signal.evidence["max_code_change_ratio"] <= settings.SIGNAL_REPEATED_FAILURE_MAX_CODE_CHANGE_RATIO
 
 def test_rf_submission_entity_isolation(db_session, setup_user_and_session):
     # Verifies that evaluating repeated failure never queries, modifies, or creates Submission records
@@ -373,15 +370,15 @@ def test_rf_submission_entity_isolation(db_session, setup_user_and_session):
 
     now = datetime.now(timezone.utc)
     s1 = _create_snapshot(db_session, session, "def x():\n  pass\n", 2)
-    r1 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1, created_at=now - timedelta(seconds=20))
+    r1 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1, created_at=now - timedelta(seconds=20))
     r1.testcase_results = {"compile_error_message": "Error on line 1"}
     
     s2 = _create_snapshot(db_session, session, "def x():\n  pass\n  ", 3)
-    r2 = Run(session_id=session.id, snapshot_id=s2.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=2, created_at=now - timedelta(seconds=10))
+    r2 = Run(session_id=session.id, snapshot_id=s2.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=2, created_at=now - timedelta(seconds=10))
     r2.testcase_results = {"compile_error_message": "Error on line 1"}
     
     s3 = _create_snapshot(db_session, session, "def x():\n  pass\n   ", 4)
-    r3 = Run(session_id=session.id, snapshot_id=s3.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3, created_at=now)
+    r3 = Run(session_id=session.id, snapshot_id=s3.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3, created_at=now)
     r3.testcase_results = {"compile_error_message": "Error on line 1"}
     
     db_session.add_all([r1, r2, r3])
@@ -405,7 +402,7 @@ def test_rf_below_minimum_attempts_boundary(db_session, setup_user_and_session):
     _, _, session = setup_user_and_session
     for i in range(settings.SIGNAL_REPEATED_FAILURE_MIN_ATTEMPTS - 1):
         s = _create_snapshot(db_session, session, f"def x():\n  pass\n{' ' * i}", i + 1)
-        r = Run(session_id=session.id, snapshot_id=s.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=i + 1)
+        r = Run(session_id=session.id, snapshot_id=s.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=i + 1)
         r.testcase_results = {"compile_error_message": "Same error"}
         db_session.add(r)
     db_session.commit()
@@ -418,47 +415,48 @@ def test_rf_substantial_change(db_session, setup_user_and_session):
     _, _, session = setup_user_and_session
     
     s1 = _create_snapshot(db_session, session, "def x():\n  pass\n", 1)
-    r1 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
+    r1 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
     
     # huge change
     s2 = _create_snapshot(db_session, session, "def y():\n  return 1\ndef z():\n  pass\n", 2)
-    r2 = Run(session_id=session.id, snapshot_id=s2.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=2)
+    r2 = Run(session_id=session.id, snapshot_id=s2.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=2)
     
     s3 = _create_snapshot(db_session, session, "def y():\n  return 1\ndef z():\n  pass\n", 3)
-    r3 = Run(session_id=session.id, snapshot_id=s3.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3)
+    r3 = Run(session_id=session.id, snapshot_id=s3.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3)
     
     db_session.add_all([r1, r2, r3])
     db_session.commit()
     
     signal = evaluate_repeated_failure(session, db_session)
-    assert signal is None # Change is too big
+    assert signal is not None # Code changes do not break the streak
 
 def test_rf_different_failures(db_session, setup_user_and_session):
     # B-RF-04
     _, _, session = setup_user_and_session
     
     s1 = _create_snapshot(db_session, session, "def x():\n  pass\n", 1)
-    r1 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
+    r1 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
     r1.testcase_results = {"compile_error_message": "A"}
-    r2 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.RUNTIME_ERROR, execution_generation=2)
+    r2 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.RUNTIME_ERROR, execution_generation=2)
     r2.testcase_results = {"runtime_error_message": "B"}
-    r3 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.TIME_LIMIT_EXCEEDED, execution_generation=3)
+    r3 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.TIME_LIMIT_EXCEEDED, execution_generation=3)
     
     db_session.add_all([r1, r2, r3])
     db_session.commit()
     
     signal = evaluate_repeated_failure(session, db_session)
-    assert signal is None
+    assert signal is not None
+    assert signal.evidence["failed_count"] == 3
 
 def test_rf_success_breaks(db_session, setup_user_and_session):
     # B-RF-05
     _, _, session = setup_user_and_session
     
     s1 = _create_snapshot(db_session, session, "def x():\n  pass\n", 1)
-    r1 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
-    r2 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.ACCEPTED, execution_generation=2)
-    r3 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3)
-    r4 = Run(session_id=session.id, snapshot_id=s1.id, verdict=RunVerdict.COMPILE_ERROR, execution_generation=4)
+    r1 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=1)
+    r2 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.ACCEPTED, execution_generation=2)
+    r3 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=3)
+    r4 = Run(session_id=session.id, snapshot_id=s1.id, status=RunStatus.COMPLETED, verdict=RunVerdict.COMPILE_ERROR, execution_generation=4)
     
     db_session.add_all([r1, r2, r3, r4])
     db_session.commit()

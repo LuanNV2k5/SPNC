@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 
-from app.schemas.auth import LoginResponse, RefreshRequest, UserResponse, PasswordChangeRequest
+from app.schemas.auth import LoginResponse, RefreshRequest, UserResponse, PasswordChangeRequest, ProfileUpdateRequest
 
 from app.services import auth as auth_service
 
@@ -147,6 +147,15 @@ def logout_all(
 
 def get_me(current_user: User = Depends(get_current_user)):
 
+    return current_user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_profile(request: ProfileUpdateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    current_user.full_name = request.full_name
+    current_user.avatar_data = request.avatar_data
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

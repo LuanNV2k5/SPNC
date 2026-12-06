@@ -1,120 +1,190 @@
-import { AppShell, Avatar, Badge, Box, Burger, Button, Center, Divider, Group, Loader, NavLink, Stack, Text, Title } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
-import { Link, Navigate, Outlet, useLocation } from "react-router";
+import {
+  BarChart3,
+  BookOpen,
+  ChevronDown,
+  ClipboardCheck,
+  Code2,
+  GraduationCap,
+  LayoutDashboard,
+  LibraryBig,
+  LoaderCircle,
+  LogOut,
+  Menu as MenuIcon,
+  Settings,
+  ShieldCheck,
+  UserRound,
+  UsersRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../features/auth/AuthContext";
-import { t, ts, tt } from "../i18n/vi";
+import { StudentHomePage } from "../features/practice/StudentHomePage";
+import { t, tt } from "../i18n/vi";
 
-/** Route guard: UX only, authorization stays on the backend (docs/46 §3.4). */
+type NavigationItem = { to: string; label: string; icon: LucideIcon };
+
 export function RequireAuth() {
-  const { status, user } = useAuth();
+  const { status, user, restore } = useAuth();
   const location = useLocation();
-  if (status === "loading") {
-    return (
-      <Center h="100vh">
-        <Loader />
-      </Center>
-    );
-  }
+  if (status === "loading") return <div className="flex min-h-svh items-center justify-center" role="status" aria-label="Đang tải"><LoaderCircle className="animate-spin text-blue-600" /></div>;
+  if (status === "unavailable") return <main className="flex min-h-svh items-center justify-center p-6"><div className="max-w-md space-y-4 text-center" role="alert"><h1 className="text-xl font-semibold">Chưa thể khôi phục phiên đăng nhập</h1><p className="text-sm text-slate-600">Kết nối hoặc máy chủ đang tạm thời không khả dụng. Vui lòng thử lại.</p><button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" onClick={() => void restore()}>Thử lại</button></div></main>;
   if (status === "anonymous" || !user) return <Navigate to="/login" replace />;
   if (user.force_password_change && location.pathname !== "/change-password") return <Navigate to="/change-password" replace />;
   return <Outlet />;
 }
 
+function getNavigation(role: string | undefined): NavigationItem[] {
+  if (role === "ADMIN") return [{ to: "/admin", label: "Quản trị hệ thống", icon: ShieldCheck }];
+  if (role === "TEACHER") {
+    return [
+      { to: "/teacher/classes", label: tt.nav.classes, icon: UsersRound },
+      { to: "/teacher/problems", label: tt.nav.problems, icon: LibraryBig },
+      { to: "/teacher/exams", label: "Kỳ thi", icon: ClipboardCheck },
+    ];
+  }
+  return [
+    { to: "/", label: "Trang chủ", icon: LayoutDashboard },
+    { to: "/practice", label: "Bài tập", icon: BookOpen },
+    { to: "/student/exams", label: "Kỳ thi", icon: ClipboardCheck },
+    { to: "/classes", label: "Lớp của tôi", icon: GraduationCap },
+    { to: "/student/progress", label: "Tiến độ", icon: BarChart3 },
+  ];
+}
+
 export function AppLayout() {
   const { user, logout, pendingTrace } = useAuth();
-  const [opened, { toggle, close }] = useDisclosure();
   const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const pageShellRef = useRef<HTMLDivElement>(null);
+  const links = useMemo(() => getNavigation(user?.role), [user?.role]);
+  const currentLabel = links
+    .filter((item) => item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.label ?? "Không gian làm việc";
+  const initials = user?.full_name.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toUpperCase() || "U";
+  const roleLabel = user?.role === "TEACHER" ? "Giáo viên" : user?.role === "ADMIN" ? "Quản trị viên" : "Học sinh";
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAccountOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
+
+  useEffect(() => {
+    const page = pageShellRef.current?.firstElementChild;
+    if (!page || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let cancelled = false;
+    let revertAnimation: (() => void) | undefined;
+
+    void import("gsap").then(({ gsap }) => {
+      if (cancelled || !page.isConnected) return;
+      const context = gsap.context(() => {
+        gsap.fromTo(
+          page,
+          { autoAlpha: 0, y: 6 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.22,
+            ease: "power2.out",
+            clearProps: "transform,opacity,visibility",
+          },
+        );
+      }, pageShellRef.current ?? undefined);
+      revertAnimation = () => context.revert();
+    }).catch(() => {
+      // The page stays visible and usable if the optional motion chunk cannot load.
+    });
+
+    return () => {
+      cancelled = true;
+      revertAnimation?.();
+    };
+  }, [location.pathname]);
+
   const doLogout = async () => {
     const n = await pendingTrace();
     if (n > 0 && !window.confirm(t.logoutPending(n))) return;
     await logout();
   };
-  const studentLinks = [
-    { to: "/practice", label: t.nav.practice, caption: "Bài tập và tiến độ" },
-    { to: "/student/exams", label: "Kỳ thi", caption: "Lịch thi và bài đang làm" },
-    { to: "/classes", label: ts.title, caption: "Các lớp đang tham gia" },
-  ];
-  const teacherLinks = [
-    { to: "/teacher/classes", label: tt.nav.classes, caption: "Lớp học và học sinh" },
-    { to: "/teacher/problems", label: tt.nav.problems, caption: "Kho đề và phát hành" },
-    { to: "/teacher/exams", label: "Kỳ thi", caption: "Lịch thi và tình trạng làm bài" },
-  ];
-  const links = user?.role === "TEACHER" ? teacherLinks : studentLinks;
-  const initials = user?.full_name.split(/\s+/).filter(Boolean).slice(-2).map((part) => part[0]).join("").toUpperCase() || "U";
+
   return (
-    <AppShell header={{ height: 68 }} navbar={{ width: 260, breakpoint: "md", collapsed: { mobile: !opened } }} padding={{ base: "md", sm: "xl" }}>
-      <AppShell.Header className="app-header">
-        <Group h="100%" px={{ base: "md", sm: "xl" }} justify="space-between" wrap="nowrap">
-          <Group gap="sm" wrap="nowrap">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label="Mở điều hướng" />
-            <Box className="brand-mark">SP</Box>
-            <Box>
-              <Title order={4} lh={1.1}>SPNC</Title>
-              <Text size="xs" c="dimmed" className="desktop-only">Nền tảng học lập trình</Text>
-            </Box>
-          </Group>
-          <Group gap="sm" wrap="nowrap">
-            <Badge variant="light" color={user?.role === "TEACHER" ? "indigo" : "teal"} className="desktop-only">
-              {user?.role === "TEACHER" ? "Giảng viên" : user?.role === "STUDENT" ? "Sinh viên" : user?.role}
-            </Badge>
-            <Avatar color="indigo" radius="xl" size={36}>{initials}</Avatar>
-            <Box className="desktop-only">
-              <Text size="sm" fw={600} lh={1.2} data-testid="current-user">{user?.full_name}</Text>
-              <Text size="xs" c="dimmed">{user?.username}</Text>
-            </Box>
-            <Button variant="default" size="xs" onClick={() => void doLogout()}>{t.nav.logout}</Button>
-          </Group>
-        </Group>
-      </AppShell.Header>
-      <AppShell.Navbar className="app-navbar" p="md">
-        <AppShell.Section grow>
-          <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm" py="xs" lts="0.08em">Không gian làm việc</Text>
-          <Stack gap={4} mt={6}>
-            {links.map((item) => (
-              <NavLink
-                key={item.to}
-                component={Link}
-                to={item.to}
-                label={item.label}
-                description={item.caption}
-                active={location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)}
-                onClick={close}
-                color="indigo"
-                variant="light"
-                style={{ borderRadius: 10 }}
-              />
-            ))}
-          </Stack>
-        </AppShell.Section>
-        <AppShell.Section>
-          <Divider mb="md" />
-          <Box p="sm" bg="indigo.0" style={{ borderRadius: 12 }}>
-            <Text size="xs" fw={700} c="indigo.8">SPNC Workspace</Text>
-            <Text size="xs" c="dimmed" mt={3}>Dữ liệu được lưu tự động sau mỗi thao tác.</Text>
-          </Box>
-        </AppShell.Section>
-      </AppShell.Navbar>
-      <AppShell.Main bg="#f5f7fb">
-        <Box className="page-shell"><Outlet /></Box>
-      </AppShell.Main>
-    </AppShell>
+    <div className="spnc-app-shell">
+      {mobileOpen && <button className="spnc-sidebar-backdrop" aria-label="Đóng menu điều hướng" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && (
+        <section className="spnc-mobile-panel" aria-label="Điều hướng tài khoản">
+          <div className="spnc-mobile-panel-head">
+            <span className="spnc-avatar">{user?.avatar_data ? <img src={user.avatar_data} alt="" /> : initials}</span>
+            <span><strong>{user?.full_name}</strong><small>{roleLabel}</small></span>
+            <button type="button" aria-label="Đóng điều hướng" onClick={() => setMobileOpen(false)}><X size={18} /></button>
+          </div>
+          <Link to="/profile" onClick={() => setMobileOpen(false)}><UserRound size={18} />Hồ sơ cá nhân</Link>
+          <Link to="/change-password" onClick={() => setMobileOpen(false)}><Settings size={18} />Đổi mật khẩu</Link>
+        </section>
+      )}
+      <aside className={`spnc-sidebar${mobileOpen ? " is-open" : ""}`}>
+        <div className="spnc-sidebar-brand">
+          <div className="spnc-brand-icon"><Code2 size={22} strokeWidth={2.3} /></div>
+          <div className="spnc-brand-copy"><strong>SPNC</strong><span>Học lập trình thông minh</span></div>
+          {mobileOpen && (
+            <button className="spnc-mobile-trigger" style={{ marginLeft: "auto", borderColor: "rgba(255,255,255,.14)", background: "rgba(255,255,255,.06)", color: "white" }} aria-label="Đóng menu" onClick={() => setMobileOpen(false)}>
+              <X size={19} />
+            </button>
+          )}
+        </div>
+        <nav className="spnc-sidebar-nav" aria-label="Chức năng">
+          <p className="spnc-nav-label">Không gian {roleLabel.toLowerCase()}</p>
+          {links.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === "/"} onClick={() => setMobileOpen(false)} className={({ isActive }) => `spnc-nav-link${isActive ? " active" : ""}`}>
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="spnc-sidebar-foot">
+          <div className="spnc-sidebar-note"><strong>Sẵn sàng để tiến bộ?</strong><span>Kiên trì từng bài nhỏ để tạo nên bước tiến lớn.</span></div>
+        </div>
+      </aside>
+
+      <div className="spnc-main-column">
+        <header className="spnc-topbar">
+          <button className="spnc-mobile-trigger" aria-label="Mở điều hướng" onClick={() => setMobileOpen(true)}><MenuIcon size={20} /></button>
+          <div className="spnc-topbar-title"><p>SPNC · {roleLabel}</p><h1>{currentLabel}</h1></div>
+          <details className="spnc-account" open={accountOpen} onToggle={(event) => setAccountOpen(event.currentTarget.open)}>
+            <summary aria-label="Menu tài khoản">
+              <span className="spnc-avatar">
+                {user?.avatar_data ? <img src={user.avatar_data} alt="" /> : initials}
+              </span>
+              <span className="spnc-account-copy"><strong data-testid="current-user">{user?.full_name}</strong><span>@{user?.username}</span></span>
+              <ChevronDown size={15} color="#94a3b8" />
+            </summary>
+            <div className="spnc-account-menu" role="menu">
+              <Link role="menuitem" to="/profile" onClick={() => setAccountOpen(false)}><UserRound size={17} />Hồ sơ cá nhân</Link>
+              <Link role="menuitem" to="/change-password" onClick={() => setAccountOpen(false)}><Settings size={17} />Đổi mật khẩu</Link>
+              <hr />
+              <button type="button" role="menuitem" className="danger" onClick={() => void doLogout()}><LogOut size={17} />{t.nav.logout}</button>
+            </div>
+          </details>
+        </header>
+        <main className="spnc-content"><div className="page-shell" ref={pageShellRef}><Outlet /></div></main>
+      </div>
+    </div>
   );
 }
 
 export function RoleHome() {
   const { user } = useAuth();
-  if (user?.role === "STUDENT") return <Navigate to="/practice" replace />;
+  if (user?.role === "STUDENT") return <StudentHomePage />;
   if (user?.role === "TEACHER") return <Navigate to="/teacher/classes" replace />;
+  if (user?.role === "ADMIN") return <Navigate to="/admin" replace />;
   return <Placeholder />;
 }
 
 export function Placeholder() {
-  return (
-    <Center py={80} style={{ flexDirection: "column" }}>
-      <Title order={3}>{t.placeholder.title}</Title>
-      <Text c="dimmed" mt="sm">
-        {t.placeholder.body}
-      </Text>
-    </Center>
-  );
+  return <div className="py-20 text-center"><h2 className="text-xl font-bold">{t.placeholder.title}</h2><p className="mt-2 text-slate-500">{t.placeholder.body}</p></div>;
 }

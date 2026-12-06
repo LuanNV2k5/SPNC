@@ -274,7 +274,7 @@ Dấu vết số là **tập hợp các sự kiện có thứ tự thời gian**
 |------------|----------------|------------------------|
 | `IDLE_DETECTED` | `{start_time, end_time, duration_seconds, meaningful_event_before_id, threshold_used}` | idle_threshold_minutes |
 | `LOC_ANOMALY` | `{session_id, observed_loc, context_median_loc, delta, threshold_relative, final_loc}` | relative (no absolute); observed_loc=evaluated snapshot non-blank lines; final_loc=null until session completion; zero-median yields no signal |
-| `REPEATED_FAILURE` | `{problem_id, target_entity, run_count, failed_count, verdicts[], time_range_start, time_range_end}` | min failed_count configurable; target_entity="RUN"; monitors trial runs (fix entity collision with §1.6:129) |
+| `REPEATED_FAILURE` | `{problem_id, target_entity, run_count, failed_count, verdicts[], time_range_start, time_range_end}` | Đếm chuỗi lượt chạy thử lỗi liên tiếp trong phiên, kể cả lỗi khác loại hoặc mã thay đổi; phát tín hiệu khi đạt ngưỡng cấu hình (mặc định 3). Chạy thành công ngắt chuỗi; lượt chưa hoàn tất hoặc lỗi hệ thống làm chuỗi chưa xác định. `target_entity="RUN"`. |
 | `FAST_FIRST_CODE` | `{problem_open_time, first_code_event_time, delta_seconds, threshold_seconds}` | threshold_seconds configurable |
 
 **Quy tắc domain:**

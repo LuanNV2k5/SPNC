@@ -33,6 +33,7 @@ class Problem(Base, TimestampMixin):
     constraints: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     input_format: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     output_format: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    require_io_explanation: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     difficulty: Mapped[Optional[ProblemDifficulty]] = mapped_column(String(10), nullable=True)
     # docs/38 D5: soft delete keeps history (sessions, submissions reference problems)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
