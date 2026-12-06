@@ -1,0 +1,12 @@
+# Temporary HTTPS URL for a supervised public demo. The hostname changes when the tunnel
+# is recreated. Do not use this quick tunnel as the production ingress.
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    network_mode: host
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:8080"]
+    depends_on:
+      web:
+        condition: service_started

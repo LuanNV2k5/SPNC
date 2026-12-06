@@ -1,0 +1,20 @@
+services:
+  migrate:
+    image: spnc-api:demo-local-20261031
+  api:
+    image: spnc-api:demo-local-20261031
+  worker:
+    image: spnc-api:demo-local-20261031
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/spnc_judge:/tmp/spnc_judge
+  reconciler:
+    image: spnc-api:demo-local-20261031
+  signal-scheduler:
+    image: spnc-api:demo-local-20261031
+  exam-scheduler:
+    image: spnc-api:demo-local-20261031
+  web:
+    image: spnc-web:demo-local-20261031
+  backup:
+    image: spnc-backup:demo-local-20261031
