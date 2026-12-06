@@ -1,13 +1,13 @@
 # From local demo to production — work breakdown
 
-Status: planning inventory, 2026-10-31. This file does not authorize a production release. The running demo is for test data. The uncommitted handoff is documented in [53_LOCAL_FUNCTIONAL_HANDOFF.md](53_LOCAL_FUNCTIONAL_HANDOFF.md); phase ordering and the hard G1 gate are in [ROADMAP.md](ROADMAP.md).
+Status: readiness inventory, updated 2026-12-06. The consolidated local `main` and demo checks are recorded in [53_LOCAL_FUNCTIONAL_HANDOFF.md](53_LOCAL_FUNCTIONAL_HANDOFF.md) and [57_PREMERGE_REVIEW.md](57_PREMERGE_REVIEW.md). This file does not authorize a production release; the running demo is for synthetic/test data. Phase ordering and the hard G1 gate are in [ROADMAP.md](ROADMAP.md).
 
-## 0. Close the current local release candidate
+## 0. Local consolidation status
 
-1. Owner finishes checking admin, teacher and student functions on the current demo; record defects with route, role, steps and request ID. Fix any confirmed defect and rerun its regression. The new teacher problem search is currently on an isolated stack, not on the demo.
-2. Review the entire uncommitted diff, including C++ judge, account/observation/statistics, trace recovery and problem search. Remove only temporary test artifacts; keep user work. Decide the recovery boundary for trace gaps and unsent edits. Run the full backend, web, API/worker and browser suites once against the final candidate.
-3. Update the local demo only after the owner finishes this check. Rebuild API/web and any affected worker, verify `/health`, `/ready`, all three roles, Python/C++ Run and Submit, result visibility and hidden-test redaction. Keep a rollback image and preserve volumes.
-4. With release authorization, commit the reviewed changes, open PR, run CI and branch protection, merge and lock a version tag. Until authorized, keep this worktree uncommitted. Produce a changelog and schema/API compatibility note. No migration was added by the problem-search follow-up.
+1. **Completed 2026-12-06:** the reviewed demo branch and confirmed work were merged into `main` without conflicts. PR #22 passed required GitHub CI and was merged. The local checkout is synchronized at the resulting `main` commit. No phase lock or production release was created by this consolidation.
+2. **Completed for this local candidate:** frontend dependency install, lint, 54 unit tests and production build passed; isolated backend regression passed 629 tests in 51 files. Teacher and student browser flows were checked against the running local demo, including V1 observation and Python Run/Submit. Earlier admin browser acceptance and Python/C++ acceptance are recorded in docs/53; an admin login was not repeated in the final consolidation pass.
+3. **Still required before any real-user launch:** repeat a final three-role browser acceptance on the exact release candidate, including C++ Run/Submit and hidden-result/permission checks; run the desired full API/worker and browser acceptance suite against that candidate; retain rollback artifacts and preserve demo volumes. These checks do not replace G1.1/G1.2.
+4. **Not done:** public deployment, host/provider selection, production data migration, a release tag, and real-user launch. Do not treat the local Vite demo or passing CI as production approval. No schema migration was added by the consolidation.
 
 ## 1. Decide the real environment
 
