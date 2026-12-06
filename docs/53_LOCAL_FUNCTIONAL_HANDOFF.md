@@ -1,10 +1,10 @@
-# Local functional worktree handoff (2026-10-31)
+# Local functional handoff after consolidation (2026-12-06)
 
-> **State:** UNCOMMITTED / NOT LOCKED. Baseline: `c78aba0` (Phase 21B route correction recorded). This document is an inventory for review; it does not mark a phase complete or authorize merge/tag.
+> **State:** Consolidated into local `main` by merge `b60c700`; phases retain their existing lock status and this does not authorize a new phase lock or go-live. Pre-merge inventory and backup notes are in [57_PREMERGE_REVIEW.md](57_PREMERGE_REVIEW.md).
 
 ## Scope in the worktree
 
-| Area | Working functionality | Main files |
+| Area | Consolidated functionality | Main files |
 |---|---|---|
 | Accounts | Admin account actions and role/status management; password-change route available to every role | `apps/api/app/{api/endpoints,repositories,schemas,services}/admin.py`, `apps/web/src/features/admin/`, `apps/web/src/features/auth/ChangePasswordPage.tsx`, `apps/web/src/ui/Layout.tsx` |
 | Teacher | Edit class, remove member, paginate class/exam/member/session/signal lists, class/exam statistics | `apps/web/src/features/teacher/`, generated API client |
@@ -45,6 +45,15 @@ The visual check covered admin accounts/statistics/observation, teacher class/st
 | Backend regression | Previous full baseline: 614/614. Current run: 587 passed initially; 5 files failed because the runner defaulted to non-test Redis/MinIO ports. All 5 were rerun against isolated services: queue 6/6, remaining four files 57/57. Latest academic/trace rerun: **115/115**, including a snapshot plus trace gap and invalid UTF-16 split. No unresolved test failure. |
 
 The isolated Compose projects `codex-full-regression` and `codex-acceptance` were stopped with `docker compose down` (without `-v`); their test volumes remain. Temporary acceptance configs and specs were removed. The demo project remains running.
+
+## Consolidation verification (2026-12-06)
+
+- `D:\SPNC` is checked out on `main`, fast-forwarded from `origin/main`, then merged with `codex/student-home-route-fix` without conflicts at `b60c700`. The local branch is 12 commits ahead of `origin/main` pending remote synchronization.
+- Root web dependencies were installed with `npm ci`; `npm run lint`, `npm test -- --reporter=dot` (54/54), and `npm run build` passed from this merged checkout. The main JavaScript chunk remains about 3.99 MB (1.05 MB gzip), near the configured warning limit.
+- A disposable PostgreSQL service, separate from demo data, was used for `scripts/ci/regression.sh all`: 629 tests in 51 files passed. Python `compileall` and regression mapping passed. The repository has no configured backend lint command in its CI workflow.
+- The merged-root Vite server is serving `http://127.0.0.1:5173`; API `/health` and `/ready` report healthy/ready. Browser checks on teacher and three student tabs confirmed teacher reload recovery, live session observation, V1 signals, optional input/output descriptions and edit logging, and student Python practice Run/Submit with a hidden testcase result withheld.
+- The observed idle alerts are expected windowed signals: one distinct dedup key per five-minute interval (W1…W14) in a long idle episode, as specified in docs/33 §4.1; they are not duplicate rows for the same window.
+- The admin path was not re-authenticated in this final browser pass; earlier admin acceptance is recorded above. No production/public deployment was performed. G1.1 and G1.2 remain hard go-live gates.
 
 ## Local demo
 

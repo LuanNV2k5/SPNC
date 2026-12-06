@@ -30,7 +30,9 @@ The attempted cleanup was limited to these exact paths after verifying the backu
 - Web: `npm ci`, `npm run lint`, `npm test` (54/54), and `npm run build` passed.
 - Backend: `scripts/ci/regression.sh all` passed 629 tests across 51 files using a disposable PostgreSQL container on port 55439, separate from all demo databases.
 - `docker compose config --quiet` passed for both the demo smoke override and the draft OCI overlays.
-- Browser acceptance, merged-root build, and final demo health checks remain to be recorded after `D:\SPNC` is switched to `main`.
+- Consolidation is complete: local `main` points to merge `b60c700`, with the demo branch merged cleanly after the local `main` fast-forwarded to `origin/main`.
+- Merged-root web lint, 54 unit tests, production build, backend regression (629 tests in 51 files), compileall, demo health, and teacher/student browser checks passed; details are recorded in docs/53.
+- The only uncompleted cleanup is removal of the explicitly classified cache/experimental files. Automated review blocked deletion; they remain backed up and in their original locations, with `.demo-phase1.env` preserved and ignored locally.
 
 ## Release boundaries
 
