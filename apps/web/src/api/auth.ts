@@ -112,7 +112,7 @@ async function rotate(): Promise<boolean> {
       return true;
     } catch (err) {
       // A network failure keeps the refresh token for a later attempt; a rejection ends the session
-      if (err instanceof ApiError && err.status !== null && err.status < 500) clearTokens();
+      if (err instanceof ApiError && err.status !== null && err.status < 500 && err.status !== 408 && err.status !== 429) clearTokens();
       if (err instanceof ApiError && err.status === null) throw err;
       return false;
     }

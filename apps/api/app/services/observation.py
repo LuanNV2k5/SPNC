@@ -30,6 +30,20 @@ def _value(v):
 
 
 def _session_item(s: CodingSession, d: dict) -> dict:
+    opened, clicked = d["opened_client_at"], d["first_click_client_at"]
+    opened_clock, click_clock = d["opened_clock"], d["click_clock"]
+    if not clicked:
+        reason = "MISSING_CLICK" if d["has_run"] else "NO_CLICK"
+    elif not opened:
+        reason = "MISSING_OPEN"
+    elif not opened_clock or not click_clock:
+        reason = "CLOCK_MISSING"
+    elif opened_clock != click_clock:
+        reason = "CLOCK_MISMATCH"
+    elif clicked < opened:
+        reason = "CLOCK_REVERSED"
+    else:
+        reason = None
     return {
         "id": s.id,
         "problem_id": s.problem_id,
@@ -39,6 +53,9 @@ def _session_item(s: CodingSession, d: dict) -> dict:
         "exam_title": d["exam_title"],
         "opened_at": s.opened_at,
         "first_code_at": s.first_code_at,
+        "first_run_delay_seconds": (clicked - opened).total_seconds() if reason is None else None,
+        "first_run_delay_reason": reason,
+        "consecutive_run_failures": d["consecutive_run_failures"],
         "ended_at": s.ended_at,
         "status": _value(s.status),
         "termination_source": _value(s.termination_source),
@@ -80,6 +97,11 @@ def list_student_sessions(db: Session, teacher: User, class_id: uuid.UUID, stude
     sessions, total = repo.visible_sessions_for_student(db, class_id, teacher.id, student_id, skip, limit)
     details = repo.session_details(db, [s.id for s in sessions])
     return [_session_item(s, details[s.id]) for s in sessions], total
+
+
+def list_student_timeline(db: Session, teacher: User, class_id: uuid.UUID, student_id: uuid.UUID, skip: int, limit: int):
+    auth.authorize_student(db, teacher, class_id, student_id)
+    return repo.student_timeline(db, class_id, teacher.id, student_id, skip, limit)
 
 
 def get_timeline(db: Session, teacher: User, class_id: uuid.UUID, student_id: uuid.UUID, session_id: uuid.UUID, skip: int, limit: int):

@@ -1,4 +1,5 @@
-import { Badge, Button, Code, Collapse, Group, Paper, Table, Text } from "@mantine/core";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent } from "../../components/ui/card";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { evidenceFields, signalSummary, tt } from "../../i18n/vi";
@@ -23,66 +24,62 @@ export function SignalCard({ classId, signal, onGoTo }: { classId: string; signa
   });
   const ev = signal.evidence as Record<string, unknown>;
   return (
-    <Paper withBorder p="md" data-testid="signal-card" data-signal-type={signal.signal_type} data-status={signal.status} bg={signal.status === "NEW" ? "orange.0" : "white"}>
-      <Group justify="space-between" align="flex-start">
+    <Card className={signal.status === "NEW" ? "bg-amber-50/50" : ""} data-testid="signal-card" data-signal-type={signal.signal_type} data-status={signal.status}><CardContent className="space-y-3 pt-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Group gap="xs">
-            <Badge variant="light">{tt.signalType[signal.signal_type] ?? signal.signal_type}</Badge>
-            <Badge color={signal.status === "NEW" ? "blue" : "gray"} variant="outline">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{tt.signalType[signal.signal_type] ?? signal.signal_type}</span>
+            <span className="rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600">
               {tt.signalStatus[signal.status] ?? signal.status}
-            </Badge>
-            <Text size="xs" c="dimmed">
+            </span>
+            <span className="text-xs text-slate-500">
               {new Date(signal.detected_at).toLocaleString("vi-VN")}
-            </Text>
-          </Group>
-          <Text size="sm" mt={4}>
+            </span>
+          </div>
+          <p className="mt-2 text-sm">
             {signalSummary(signal.signal_type, ev)}
-          </Text>
+          </p>
         </div>
-        <Group gap={4}>
+        <div className="flex flex-wrap gap-2">
           {onGoTo && (
-            <Button size="compact-xs" variant="subtle" onClick={() => onGoTo(signal)}>
+            <Button size="sm" variant="ghost" onClick={() => onGoTo(signal)}>
               {tt.session.goTo}
             </Button>
           )}
           {signal.status === "NEW" ? (
             <>
-              <Button size="compact-xs" onClick={() => change.mutate("ACKNOWLEDGED")} loading={change.isPending}>
+              <Button size="sm" onClick={() => change.mutate("ACKNOWLEDGED")} disabled={change.isPending}>
                 {tt.signalActions.ack}
               </Button>
-              <Button size="compact-xs" variant="default" onClick={() => change.mutate("DISMISSED")} loading={change.isPending}>
+              <Button size="sm" variant="outline" onClick={() => change.mutate("DISMISSED")} disabled={change.isPending}>
                 {tt.signalActions.dismiss}
               </Button>
             </>
           ) : (
-            <Button size="compact-xs" variant="default" onClick={() => change.mutate("NEW")} loading={change.isPending}>
+            <Button size="sm" variant="outline" onClick={() => change.mutate("NEW")} disabled={change.isPending}>
               {tt.signalActions.reopen}
             </Button>
           )}
-        </Group>
-      </Group>
-      <Table mt="xs" withRowBorders={false} verticalSpacing={2}>
-        <Table.Tbody>
+        </div>
+      </div>
+      <table className="text-left text-sm"><tbody>
           {(evidenceFields[signal.signal_type] ?? []).map(([field, caption]) => (
-            <Table.Tr key={field}>
-              <Table.Td c="dimmed" w={180}>
+            <tr key={field}>
+              <th className="w-44 py-1 pr-3 font-normal text-slate-500">
                 {caption}
-              </Table.Td>
-              <Table.Td>{show(ev[field])}</Table.Td>
-            </Table.Tr>
+              </th>
+              <td>{show(ev[field])}</td>
+            </tr>
           ))}
-        </Table.Tbody>
-      </Table>
-      <Button size="compact-xs" variant="subtle" onClick={() => setOpen((o) => !o)}>
+        </tbody></table>
+      <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {tt.session.details}
       </Button>
-      <Collapse in={open}>
-        <Code block>{JSON.stringify(signal.evidence, null, 2)}</Code>
-        <Text size="xs" c="dimmed">
+      {open && <div><pre className="overflow-auto rounded-xl bg-slate-100 p-4 text-sm">{JSON.stringify(signal.evidence, null, 2)}</pre>
+        <p className="text-xs text-slate-500">
           rule {signal.rule_version ?? "—"}
-        </Text>
-      </Collapse>
+        </p></div>}
       <ErrorAlert error={change.error} />
-    </Paper>
+    </CardContent></Card>
   );
 }

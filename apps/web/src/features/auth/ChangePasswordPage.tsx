@@ -1,6 +1,8 @@
-import { Box, Button, Container, Paper, PasswordInput, Stack, Text, Title } from "@mantine/core";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { api, call } from "../../api/client";
 import { ApiError } from "../../api/errors";
 import { t } from "../../i18n/vi";
@@ -39,24 +41,23 @@ export function ChangePasswordPage() {
   };
 
   return (
-    <Box className="auth-screen">
-    <Container size={460} w="100%" px="md">
-      <Paper className="auth-card" withBorder p={{ base: "lg", sm: 32 }} radius="xl">
-        <form onSubmit={submit}>
-          <Stack gap="lg">
-            <Box><Text size="xs" fw={700} c="indigo" tt="uppercase">Bảo mật tài khoản</Text><Title order={3} mt={4}>{t.changePassword.title}</Title></Box>
-            {user.force_password_change && <Text size="sm">{t.changePassword.intro}</Text>}
-            <PasswordInput label={t.changePassword.current} value={current} onChange={(e) => setCurrent(e.currentTarget.value)} required autoComplete="current-password" name="current_password" />
-            <PasswordInput label={t.changePassword.next} value={next} onChange={(e) => setNext(e.currentTarget.value)} required autoComplete="new-password" name="new_password" />
-            <PasswordInput label={t.changePassword.confirm} value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)} required autoComplete="new-password" name="confirm_password" />
+    <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
+      <Card className="w-full max-w-md shadow-lg">
+        <CardHeader><p className="text-xs font-bold uppercase tracking-widest text-blue-600">Bảo mật tài khoản</p><CardTitle>{t.changePassword.title}</CardTitle></CardHeader>
+        <CardContent>
+        <form onSubmit={submit} className="space-y-5">
+            {user.force_password_change && <p className="text-sm text-slate-600">{t.changePassword.intro}</p>}
+            <div className="space-y-2"><label htmlFor="current-password" className="text-sm font-semibold">{t.changePassword.current}</label><Input id="current-password" type="password" value={current} onChange={(e) => setCurrent(e.currentTarget.value)} required autoComplete="current-password" name="current_password" /></div>
+            <div className="space-y-2"><label htmlFor="new-password" className="text-sm font-semibold">{t.changePassword.next}</label><Input id="new-password" type="password" value={next} onChange={(e) => setNext(e.currentTarget.value)} required autoComplete="new-password" name="new_password" /></div>
+            <div className="space-y-2"><label htmlFor="confirm-password" className="text-sm font-semibold">{t.changePassword.confirm}</label><Input id="confirm-password" type="password" value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)} required autoComplete="new-password" name="confirm_password" /></div>
             <ErrorAlert error={error} />
-            <Button type="submit" loading={busy} size="md">
+            <Button type="submit" disabled={busy} size="lg" className="w-full">
               {t.changePassword.submit}
             </Button>
-          </Stack>
+            {!user.force_password_change && <Button asChild variant="ghost" className="w-full"><Link to="/">Quay lại trang chính</Link></Button>}
         </form>
-      </Paper>
-    </Container>
-    </Box>
+        </CardContent>
+      </Card>
+    </main>
   );
 }

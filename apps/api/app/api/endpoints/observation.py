@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.observation import (
     AttentionListResponse, ExamObservationResponse, ObservedSessionListResponse,
-    SignalListResponse, SnapshotContentResponse, TeacherRunListResponse, TimelineResponse,
+    SignalListResponse, SnapshotContentResponse, StudentTimelineResponse, TeacherRunListResponse, TimelineResponse,
 )
 from app.services import observation as svc
 
@@ -45,6 +45,18 @@ def list_student_sessions(
 ):
     page, size, skip = _paginate(page, size)
     items, total = svc.list_student_sessions(db, current_user, class_id, student_id, skip, size)
+    return {"items": items, "total": total, "page": page, "size": size}
+
+
+@router.get(STUDENT_PATH + "/timeline", response_model=StudentTimelineResponse,
+            summary="Timeline of events across the student's visible sessions")
+def get_student_timeline(
+    class_id: uuid.UUID = Path(...), student_id: uuid.UUID = Path(...),
+    page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db), current_user: User = Depends(require_teacher),
+):
+    page, size, skip = _paginate(page, size)
+    items, total = svc.list_student_timeline(db, current_user, class_id, student_id, skip, size)
     return {"items": items, "total": total, "page": page, "size": size}
 
 

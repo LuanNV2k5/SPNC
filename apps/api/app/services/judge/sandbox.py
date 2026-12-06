@@ -1,13 +1,12 @@
 import docker
 import os
-import shutil
-import tempfile
-import time
+import base64
+import json
+from pathlib import Path
+
+import requests
 from typing import Dict, Any, Optional
 from app.core.config import settings
-
-class SandboxTimeout(Exception):
-    pass
 
 class SandboxOutputLimitExceeded(Exception):
     pass
@@ -42,6 +41,9 @@ def prepare_workspace(path: str) -> None:
         for name in files:
             os.chmod(os.path.join(root, name), 0o666)
 
+MONITOR = Path(__file__).with_name("monitor.py").read_text(encoding="utf-8-sig")
+
+
 class Sandbox:
     def __init__(self):
         try:
@@ -49,16 +51,17 @@ class Sandbox:
         except docker.errors.DockerException:
             self.client = None
 
-    def execute(self, image: str, command: str, workdir: str, mounts: Dict[str, str], input_data: Optional[str] = None, memory_limit_mb: Optional[int] = None) -> Dict[str, Any]:
-        """
-        Executes a command inside a disposable Docker container with strict limits.
-        """
+    def execute(self, image: str, command: list[str], workdir: str, mounts: Dict[str, str],
+                memory_limit_mb: Optional[int] = None, named_volumes: Optional[Dict[str, str]] = None,
+                writable_build: bool = False, time_limit_ms: Optional[int] = None) -> Dict[str, Any]:
         if not self.client:
             raise SandboxExecutionError("Docker daemon is not available")
 
-        # Map local temp dirs to container mount paths
-        volumes = {local_path: {'bind': bind_path, 'mode': 'rw'} for local_path, bind_path in mounts.items()}
-
+        volumes = {path: {"bind": dest, "mode": "rw"} for path, dest in mounts.items()}
+        for volume, dest in (named_volumes or {}).items():
+            volumes[volume] = {"bind": dest, "mode": "rw" if writable_build else "ro"}
+        budget = time_limit_ms or settings.JUDGE_WALL_TIME_LIMIT_SECONDS * 1000
+        capacity = settings.JUDGE_OUTPUT_LIMIT_BYTES
         # Per-call memory limit (docs/36 D12), never above the global maximum
         memory_mb = min(memory_limit_mb or settings.JUDGE_MEMORY_LIMIT_MB, settings.JUDGE_MEMORY_LIMIT_MB)
         container = None
@@ -69,7 +72,10 @@ class Sandbox:
             container = self.client.containers.create(
                 **runtime_opts,
                 image=image,
-                command=command,
+                command=["python3", "-I", "-c", MONITOR, str(budget), str(capacity), *command],
+                log_config=docker.types.LogConfig(type="json-file", config={
+                    "max-size": str(4 * capacity + 65536), "max-file": "1",
+                }),
                 working_dir=workdir,
                 volumes=volumes,
                 network_disabled=True,
@@ -80,60 +86,33 @@ class Sandbox:
                 pids_limit=settings.JUDGE_PIDS_LIMIT,
                 user=f"{SANDBOX_UID}:{SANDBOX_GID}",
                 detach=True,
-                stdin_open=True if input_data else False
             )
-
             container.start()
-            
-            if input_data:
-                # Docker SDK doesn't natively expose a simple way to write to stdin if stdin_open=True. 
-                # We can attach to the socket, or just use docker exec / simply write to a file in the volume 
-                # and redirect it. To avoid socket complexities, let's assume adapters handle input by writing 
-                # an `input.txt` file and passing `< input.txt` to the command, since we control the adapter command.
-                pass
-
-            start_time = time.time()
-            import requests
             try:
-                result = container.wait(timeout=settings.JUDGE_WALL_TIME_LIMIT_SECONDS)
-            except (requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError):
-                raise SandboxTimeout("Execution timed out")
-            execution_time = int((time.time() - start_time) * 1000)
-
-            # Extract logs
-            logs = container.logs(stdout=True, stderr=True, stream=False)
-            if len(logs) > settings.JUDGE_OUTPUT_LIMIT_BYTES:
-                raise SandboxOutputLimitExceeded("Output size exceeded configured limits")
-            
-            # The wait returns {'StatusCode': exit_code}
-            exit_code = result.get('StatusCode', -1)
-            
-            stdout_logs = container.logs(stdout=True, stderr=False, stream=False).decode('utf-8', errors='replace')
-            stderr_logs = container.logs(stdout=False, stderr=True, stream=False).decode('utf-8', errors='replace')
-
-            return {
-                "exit_code": exit_code,
-                "stdout": stdout_logs,
-                "stderr": stderr_logs,
-                "time_ms": execution_time,
-                "memory_kb": 0 # Not easily accessible post-mortem without cadvisor/stats polling
-            }
-
-        except docker.errors.ContainerError as e:
-            raise SandboxExecutionError(str(e))
-        except docker.errors.ImageNotFound as e:
-            raise SandboxExecutionError(f"Image not found: {e}")
-        except docker.errors.APIError as e:
-            raise SandboxExecutionError(f"Docker API error: {e}")
-        except docker.errors.NotFound:
-             raise SandboxExecutionError(f"Docker container not found during execution")
-        # For python-docker wait timeout, it throws requests.exceptions.ReadTimeout or similar.
-        # But `wait` timeout raises requests.exceptions.ConnectionError or ReadTimeout.
-        except Exception as e:
-            # Identify timeout
-            if "Timeout" in type(e).__name__ or "timeout" in str(e).lower():
-                raise SandboxTimeout("Wall time limit exceeded")
-            raise e
+                # The monitor enforces the problem limit. Allow Docker time to report completion.
+                result = container.wait(timeout=budget / 1000 + 10)
+            except requests.exceptions.ReadTimeout as error:
+                raise SandboxExecutionError("Judge monitor did not finish") from error
+            container.reload()
+            oom = container.attrs["State"]["OOMKilled"]
+            payload = bytearray()
+            for chunk in container.logs(stdout=True, stderr=False, stream=True):
+                if len(payload) + len(chunk) > 2 * capacity + 4096:
+                    raise SandboxOutputLimitExceeded()
+                payload.extend(chunk)
+            if result["StatusCode"] or not payload:
+                if oom:
+                    return {"status": "memory_limit", "stdout": "", "stderr": "",
+                            "time_ms": None, "memory_kb": None, "exit_code": None}
+                raise SandboxExecutionError("Judge monitor failed")
+            report = json.loads(payload)
+            if oom:
+                report["status"] = "memory_limit"
+            for key in ("stdout", "stderr"):
+                report[key] = base64.b64decode(report[key], validate=True).decode("utf-8", errors="replace")
+            return report
+        except (docker.errors.DockerException, requests.exceptions.RequestException, ValueError) as error:
+            raise SandboxExecutionError(str(error)) from error
         finally:
             if container:
                 try:
@@ -144,5 +123,58 @@ class Sandbox:
                     container.remove(force=True)
                 except Exception:
                     pass
+
+    def create_volume(self):
+        """Creates an isolated daemon-managed volume for transient judge artifacts."""
+        if not self.client:
+            raise SandboxExecutionError("Docker daemon is not available")
+        try:
+            return self.client.volumes.create()
+        except docker.errors.APIError as e:
+            raise SandboxExecutionError(f"Docker volume API error: {e}") from e
+
+    def prepare_volume(self, volume) -> None:
+        """Make a fresh volume writable by the unprivileged sandbox uid."""
+        container = None
+        try:
+            runtime_opts = {"runtime": settings.JUDGE_CONTAINER_RUNTIME} if settings.JUDGE_CONTAINER_RUNTIME else {}
+            container = self.client.containers.create(
+                **runtime_opts,
+                image="gcc:12",
+                command=["sh", "-c", "chmod 0777 /build"],
+                volumes={volume.name: {"bind": "/build", "mode": "rw"}},
+                working_dir="/",
+                network_disabled=True,
+                mem_limit=f"{settings.JUDGE_MEMORY_LIMIT_MB}m",
+                memswap_limit=f"{settings.JUDGE_MEMORY_LIMIT_MB}m",
+                cpu_quota=settings.JUDGE_CPU_QUOTA,
+                cpu_period=100000,
+                pids_limit=settings.JUDGE_PIDS_LIMIT,
+                user="0:0",
+                detach=True,
+            )
+            container.start()
+            result = container.wait(timeout=settings.JUDGE_WALL_TIME_LIMIT_SECONDS)
+            if result.get("StatusCode") != 0:
+                message = container.logs(stdout=True, stderr=True, stream=False).decode("utf-8", errors="replace")
+                raise SandboxExecutionError(f"Cannot prepare C++ build volume: {message or result.get('StatusCode')}")
+        except docker.errors.APIError as e:
+            raise SandboxExecutionError(f"Docker volume initialization error: {e}") from e
+        finally:
+            if container:
+                try:
+                    container.remove(force=True)
+                except Exception:
+                    pass
+
+    @staticmethod
+    def remove_volume(volume) -> None:
+        if volume is None:
+            return
+        try:
+            volume.remove(force=True)
+        except Exception:
+            # Cleanup is best-effort; the verdict from compile/run remains authoritative.
+            pass
 
 sandbox = Sandbox()

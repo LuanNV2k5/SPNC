@@ -1,14 +1,19 @@
-import { Badge, Box, Button, Center, Grid, Group, Loader, Paper, Select, Stack, Table, Text, Title } from "@mantine/core";
+import { LoaderCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { api, call } from "../../api/client";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { t, tt } from "../../i18n/vi";
 import { ErrorAlert } from "../../ui/ErrorAlert";
+import { PageHeader } from "../../ui/PageHeader";
 import { Annotations } from "./Annotations";
 import { LiveBadge } from "./LiveBadge";
 import { useLive } from "./LiveProvider";
 import { SignalCard } from "./SignalCard";
-import { keys, listMembers, listSessions, listSignals } from "./teacherApi";
+import { getMember, keys, listSessions, listSignals } from "./teacherApi";
+import { ListPager } from "./ListPager";
 
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "—");
 
@@ -18,89 +23,72 @@ export function StudentPage() {
   useEffect(() => live.watch(classId), [live, classId]);
   const [status, setStatus] = useState<string | null>("NEW");
   const [type, setType] = useState<string | null>(null);
+  const [sessionPage, setSessionPage] = useState(1);
+  const [signalPage, setSignalPage] = useState(1);
+  const [timelinePage, setTimelinePage] = useState(1);
 
-  const members = useQuery({ queryKey: keys.members(classId), queryFn: () => listMembers(classId) });
-  const sessions = useQuery({ queryKey: keys.sessions(classId, studentId), queryFn: () => listSessions(classId, studentId) });
+  const member = useQuery({ queryKey: ["t", "member", classId, studentId], queryFn: () => getMember(classId, studentId) });
+  const sessions = useQuery({ queryKey: keys.sessions(classId, studentId, sessionPage), queryFn: () => listSessions(classId, studentId, sessionPage) });
+  const timeline = useQuery({ queryKey: ["t", "student-timeline", classId, studentId, timelinePage], queryFn: () => call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/timeline", { params: { path: { class_id: classId, student_id: studentId }, query: { page: timelinePage, size: 20 } } })) });
+  const points = useQuery({ queryKey: ["t", "student-points", classId, studentId], queryFn: () => call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/points", { params: { path: { class_id: classId, student_id: studentId } } })) });
   const signals = useQuery({
-    queryKey: [...keys.signals(classId, studentId), status, type],
-    queryFn: () => listSignals(classId, studentId, { status: status ?? undefined, signal_type: type ?? undefined }),
+    queryKey: [...keys.signals(classId, studentId, signalPage), status, type],
+    queryFn: () => listSignals(classId, studentId, { status: status ?? undefined, signal_type: type ?? undefined }, signalPage),
   });
-  const member = members.data?.items.find((m) => m.student_id === studentId);
 
   return (
-    <Stack gap="xl">
-      <Group justify="space-between" align="flex-end"><Box><Text size="xs" fw={700} c="indigo" tt="uppercase" lts="0.1em">Hồ sơ học tập</Text><Title order={2} mt={4}>{member?.full_name ?? studentId}</Title><Text c="dimmed" mt={5}>{member?.username} · Các phiên làm bài và tín hiệu hỗ trợ</Text></Box><LiveBadge /></Group>
-      <Grid>
-        <Grid.Col span={{ base: 12, lg: 7 }}>
-          <Paper className="surface-card" p="lg"><Title order={4} mb="lg">
-            {tt.student.sessions}
-          </Title>
-          {sessions.isPending && <Center py="xl"><Loader /></Center>}
+    <div className="space-y-6">
+      <PageHeader eyebrow="Hồ sơ học tập" title={member.data?.full_name ?? studentId} description={`${member.data?.username ? `@${member.data.username} · ` : ""}Các phiên làm bài, tiến độ và tín hiệu hỗ trợ.`} action={<LiveBadge />} />
+      <ErrorAlert error={member.error} />
+      <Card><CardContent className="pt-6"><div className="flex flex-wrap justify-between gap-3"><div><p className="text-sm text-slate-500">Điểm luyện tập tích lũy</p><p className="text-3xl font-bold">{points.data?.total ?? (points.isPending ? "…" : "—")}</p></div><p className="text-sm text-slate-500">{points.data?.transactions.length ?? 0} lần ghi nhận</p></div><ErrorAlert error={points.error} /></CardContent></Card>
+      <Card><CardHeader><CardTitle>Dòng thời gian học sinh</CardTitle><p className="text-sm text-slate-500">Sự kiện từ các phiên được phép xem trong lớp, mới nhất trước.</p></CardHeader><CardContent className="space-y-3"><ErrorAlert error={timeline.error} />{timeline.isPending && <p role="status">Đang tải dòng thời gian…</p>}{timeline.data?.items.length === 0 && <p className="text-slate-500">Chưa có sự kiện.</p>}{timeline.data?.items.map((event, index) => <div key={`${event.session_id}-${event.server_timestamp}-${index}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2"><div><p className="font-semibold">{tt.eventType[event.event_type] ?? event.event_type} · {event.problem_title}{event.verdict ? ` · ${t.verdicts[event.verdict] ?? event.verdict}` : ""}</p><p className="text-sm text-slate-500">{fmt(event.server_timestamp)}</p></div><Button asChild size="sm" variant="outline"><Link to={`/teacher/classes/${classId}/students/${studentId}/sessions/${event.session_id}`}>Xem phiên</Link></Button></div>)}{timeline.data && <ListPager total={timeline.data.total} page={timelinePage} onChange={setTimelinePage} />}</CardContent></Card>
+      <div className="grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
+        <Card><CardHeader><CardTitle>{tt.student.sessions}</CardTitle></CardHeader><CardContent>
+          {sessions.isPending && <div className="flex justify-center py-12" role="status" aria-label="Đang tải phiên"><LoaderCircle className="animate-spin text-blue-600" /></div>}
           <ErrorAlert error={sessions.error} />
-          {sessions.data && sessions.data.items.length === 0 && <Text c="dimmed">{tt.student.noSessions}</Text>}
+          {sessions.data && sessions.data.items.length === 0 && <p className="text-slate-500">{tt.student.noSessions}</p>}
           {sessions.data && sessions.data.items.length > 0 && (
-            <Table.ScrollContainer minWidth={760}><Table highlightOnHover data-testid="session-table" verticalSpacing="md">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>{tt.student.problem}</Table.Th>
-                  <Table.Th>{tt.student.opened}</Table.Th>
-                  <Table.Th>{tt.student.status}</Table.Th>
-                  <Table.Th>{tt.student.verdict}</Table.Th>
-                  <Table.Th>{tt.student.signalCount}</Table.Th>
-                  <Table.Th />
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
+            <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm" data-testid="session-table"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{[tt.student.problem, tt.student.opened, tt.student.status, tt.student.verdict, tt.student.signalCount, "Thao tác"].map((heading) => <th className="p-3" key={heading}>{heading}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">
                 {sessions.data.items.map((s) => (
-                  <Table.Tr key={s.id}>
-                    <Table.Td>
+                  <tr key={s.id}>
+                    <td className="p-3">
                       {s.problem_title}
-                      <Text size="xs" c="dimmed">
+                      <p className="text-xs text-slate-500">
                         {tt.context[s.context] ?? s.context}
                         {s.exam_title ? ` · ${s.exam_title}` : ""}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>{fmt(s.opened_at)}</Table.Td>
-                    <Table.Td>
-                      <Badge variant="light" color={s.status === "ACTIVE" ? "green" : "gray"}>
+                      </p>
+                    </td>
+                    <td className="p-3">{fmt(s.opened_at)}</td>
+                    <td className="p-3">
+                      <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
                         {tt.sessionStatus[s.status] ?? s.status}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{s.latest_submission_verdict ? (t.verdicts[s.latest_submission_verdict] ?? s.latest_submission_verdict) : "—"}</Table.Td>
-                    <Table.Td>{s.signal_count}</Table.Td>
-                    <Table.Td>
-                      <Button component={Link} to={`/teacher/classes/${classId}/students/${studentId}/sessions/${s.id}`} size="xs">
+                      </span>
+                    </td>
+                    <td className="p-3">{s.latest_submission_verdict ? (t.verdicts[s.latest_submission_verdict] ?? s.latest_submission_verdict) : "—"}</td>
+                    <td className="p-3">{s.signal_count}</td>
+                    <td className="p-3">
+                      <Button asChild size="sm"><Link to={`/teacher/classes/${classId}/students/${studentId}/sessions/${s.id}`}>
                         {tt.klass.view}
-                      </Button>
-                    </Table.Td>
-                  </Table.Tr>
+                      </Link></Button>
+                    </td>
+                  </tr>
                 ))}
-              </Table.Tbody>
-            </Table></Table.ScrollContainer>
+              </tbody></table></div>
           )}
-          </Paper>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, lg: 5 }}>
-          <Paper className="surface-card" p="lg"><Stack>
-            <Box><Title order={4}>{tt.student.signals}</Title><Text size="sm" c="dimmed">Tín hiệu giúp ưu tiên quan sát, không thay thế đánh giá của giảng viên.</Text></Box>
-            <Group>
-              <Select
-                size="xs"
-                label={tt.student.filterStatus}
-                clearable
-                value={status}
-                onChange={setStatus}
-                data={Object.entries(tt.signalStatus).map(([value, label]) => ({ value, label }))}
-              />
-              <Select size="xs" label={tt.student.filterType} clearable value={type} onChange={setType} data={Object.entries(tt.signalType).map(([value, label]) => ({ value, label }))} />
-            </Group>
+          {sessions.data && <ListPager total={sessions.data.total} page={sessionPage} onChange={setSessionPage} />}
+          </CardContent></Card>
+        <Card><CardHeader><CardTitle>{tt.student.signals}</CardTitle><p className="text-sm text-slate-500">Tín hiệu giúp ưu tiên quan sát, không thay thế đánh giá của giảng viên.</p></CardHeader><CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2"><label htmlFor="signal-status" className="text-sm font-semibold">{tt.student.filterStatus}</label><select id="signal-status" className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm" value={status ?? ""} onChange={(event) => { setStatus(event.currentTarget.value || null); setSignalPage(1); }}><option value="">Tất cả</option>{Object.entries(tt.signalStatus).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+              <div className="space-y-2"><label htmlFor="signal-type" className="text-sm font-semibold">{tt.student.filterType}</label><select id="signal-type" className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm" value={type ?? ""} onChange={(event) => { setType(event.currentTarget.value || null); setSignalPage(1); }}><option value="">Tất cả</option>{Object.entries(tt.signalType).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+            </div>
             <ErrorAlert error={signals.error} />
-            {signals.data && signals.data.items.length === 0 && <Text c="dimmed">{tt.student.noSignals}</Text>}
+            {signals.data && signals.data.items.length === 0 && <p className="text-slate-500">{tt.student.noSignals}</p>}
             {signals.data?.items.map((s) => <SignalCard key={s.id} classId={classId} signal={s} />)}
+            {signals.data && <ListPager total={signals.data.total} page={signalPage} onChange={setSignalPage} />}
             <Annotations studentId={studentId} />
-          </Stack></Paper>
-        </Grid.Col>
-      </Grid>
-    </Stack>
+          </CardContent></Card>
+      </div>
+    </div>
   );
 }

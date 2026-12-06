@@ -37,6 +37,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         if (n.student_id) {
           void qc.invalidateQueries({ queryKey: ["t", "sessions"], predicate: (q) => q.queryKey[3] === n.student_id });
           void qc.invalidateQueries({ queryKey: ["t", "signals"], predicate: (q) => q.queryKey[3] === n.student_id });
+          void qc.invalidateQueries({ queryKey: ["t", "student-timeline"], predicate: (q) => q.queryKey[3] === n.student_id });
         }
         if (n.session_id) void qc.invalidateQueries({ queryKey: keys.timeline(n.session_id) });
       },

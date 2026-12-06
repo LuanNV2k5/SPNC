@@ -62,6 +62,9 @@ test("AC-20B-06/07/08/10: replay matches every snapshot; a signal is acknowledge
     await tp.reload();
     await expect(tp.getByTestId("attention-table")).toContainText(student.username, { timeout: 2_000 });
   }).toPass({ timeout: 150_000, intervals: [3_000] });
+  await tp.getByRole("tab", { name: /Danh sách|Thành viên|Học sinh/ }).click();
+  await expect(tp.getByTestId("roster-table").getByRole("row").filter({ hasText: student.username })).toContainText("Cần chú ý");
+  await tp.getByRole("tab", { name: /Cần chú ý/ }).click();
 
   sp.once("dialog", (d) => void d.accept());
   await sp.getByRole("button", { name: "Nộp bài" }).click();
@@ -131,11 +134,10 @@ test("AC-PROBLEM-UI-01: teacher authors a class problem with a sample and publis
   await expect(sp.getByTestId("join-ok")).toBeVisible();
 
   await tp.getByRole("link", { name: "Đề bài" }).click();
-  await tp.getByRole("link", { name: "Tạo đề" }).click();
+  await tp.getByRole("link", { name: "Tạo đề", exact: true }).click();
   await tp.getByLabel("Tên bài").fill("Tổng hai số qua UI");
   await tp.getByLabel("Nội dung đề").fill("Cho hai số nguyên a và b. Hãy in tổng của chúng.");
-  await tp.getByRole("textbox", { name: "Phạm vi hiển thị" }).click();
-  await tp.getByRole("option", { name: "Theo lớp" }).click();
+  await tp.getByLabel("Phạm vi hiển thị").selectOption({ label: "Theo lớp" });
   await tp.getByTestId("save-problem").click();
   await expect(tp).toHaveURL(/\/teacher\/problems\/[0-9a-f-]+$/);
 
@@ -147,8 +149,8 @@ test("AC-PROBLEM-UI-01: teacher authors a class problem with a sample and publis
   await expect(tp.getByTestId("test-case-item")).toContainText("Ví dụ");
 
   await tp.getByRole("tab", { name: "Phát hành" }).click();
-  await tp.getByRole("textbox", { name: "Chọn lớp" }).click();
-  await tp.getByRole("option", { name: /Lớp tác giả đề/ }).click();
+  const publicationClass = tp.getByLabel("Chọn lớp").locator("option").filter({ hasText: "Lớp tác giả đề" });
+  await tp.getByLabel("Chọn lớp").selectOption((await publicationClass.getAttribute("value"))!);
   await tp.getByRole("button", { name: "Phát hành", exact: true }).click();
   await expect(tp.getByTestId("publication-table")).toContainText("Lớp tác giả đề");
 

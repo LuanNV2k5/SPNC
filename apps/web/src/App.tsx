@@ -1,9 +1,12 @@
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-router";
 import { ChangePasswordPage } from "./features/auth/ChangePasswordPage";
 import { LoginPage } from "./features/auth/LoginPage";
+import { ProfilePage } from "./features/auth/ProfilePage";
 import { MyClassesPage } from "./features/practice/MyClassesPage";
 import { ProblemListPage } from "./features/practice/ProblemListPage";
 import { ProblemPage } from "./features/practice/ProblemPage";
+import { StudentProgressPage } from "./features/practice/StudentProgressPage";
+import { SubmissionDetailPage } from "./features/practice/SubmissionDetailPage";
 import { ClassesPage } from "./features/teacher/ClassesPage";
 import { ClassPage } from "./features/teacher/ClassPage";
 import { LiveProvider } from "./features/teacher/LiveProvider";
@@ -14,6 +17,7 @@ import { ProblemsPage } from "./features/teacher/ProblemsPage";
 import { ExamsPage } from "./features/teacher/ExamsPage";
 import { StudentExamsPage } from "./features/studentExam/StudentExamsPage";
 import { StudentExamPage } from "./features/studentExam/StudentExamPage";
+import { AdminPage } from "./features/admin/AdminPage";
 import { AppLayout, RequireAuth, RoleHome } from "./ui/Layout";
 
 const router = createBrowserRouter([
@@ -26,12 +30,16 @@ const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: "/", element: <RoleHome /> },
+          { path: "/profile", element: <ProfilePage /> },
           { path: "/practice", element: <ProblemListPage /> },
           { path: "/practice/problems/:problemId", element: <ProblemPage /> },
           { path: "/classes", element: <MyClassesPage /> },
+          { path: "/student/progress", element: <StudentProgressPage /> },
+          { path: "/student/progress/submissions/:submissionId", element: <SubmissionDetailPage /> },
           { path: "/student/exams", element: <StudentExamsPage /> },
           { path: "/student/exams/:examId", element: <StudentExamPage /> },
           { path: "/student/exams/:examId/problems/:problemId", element: <StudentExamPage /> },
+          { path: "/admin", element: <AdminPage /> },
           {
             // One teacher WebSocket for all teacher pages of this tab (docs/47 D4)
             path: "/teacher",

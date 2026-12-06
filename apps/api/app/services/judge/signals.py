@@ -1,11 +1,10 @@
+import difflib
 import uuid
 from typing import Optional, List, Tuple, Any
 from datetime import datetime, timezone
-import difflib
-import re
 
 from sqlalchemy.orm import Session
-from sqlalchemy import select, and_, desc, func
+from sqlalchemy import select, and_, desc, func, or_
 
 from app.core.config import settings
 from app.models.session import CodingSession, SessionStatus
@@ -21,6 +20,7 @@ from app.services.loc import count_loc
 MEANINGFUL_EVENT_TYPES = {
     TraceEventType.EDITOR_CHANGED,
     TraceEventType.RUN_REQUESTED,
+    TraceEventType.RUN_CLICKED,
     TraceEventType.SUBMISSION_CREATED,
 }
 
@@ -216,109 +216,60 @@ def evaluate_fast_first_code(session: CodingSession, db: Session) -> Optional[At
         )
     return None
 
-def _normalize_error(run: Run) -> str:
-    if run.verdict == RunVerdict.COMPILE_ERROR and run.testcase_results and "compile_error_message" in run.testcase_results:
-        err = run.testcase_results["compile_error_message"] or ""
-        first_line = err.splitlines()[0] if err else ""
-        return re.sub(r"0x[0-9a-fA-F]+|\d+", "X", first_line).strip()
-    elif run.verdict == RunVerdict.RUNTIME_ERROR and run.testcase_results and "runtime_error_message" in run.testcase_results:
-        err = run.testcase_results["runtime_error_message"] or ""
-        first_line = err.splitlines()[0] if err else ""
-        return re.sub(r"0x[0-9a-fA-F]+|\d+", "X", first_line).strip()
-    return getattr(run.verdict, "value", run.verdict) if run.verdict else "UNKNOWN"
-
-def _code_change_ratio(code1: str, code2: str) -> float:
-    lines1 = [line for line in code1.splitlines() if line.strip()]
-    lines2 = [line for line in code2.splitlines() if line.strip()]
-    if not lines1 and not lines2:
-        return 0.0
-    ratio = difflib.SequenceMatcher(None, lines1, lines2).ratio()
-    return 1.0 - ratio
-
-def evaluate_repeated_failure(session: CodingSession, db: Session) -> Optional[AttentionSignal]:
-    min_attempts = settings.SIGNAL_REPEATED_FAILURE_MIN_ATTEMPTS
-    max_change_ratio = settings.SIGNAL_REPEATED_FAILURE_MAX_CODE_CHANGE_RATIO
-    
-    # Get last N runs
-    stmt = (
-        select(Run)
-        .where(Run.session_id == session.id)
-        .order_by(desc(Run.created_at))
-        .limit(min_attempts)
-    )
-    runs = list(db.execute(stmt).scalars())
-    
-    if len(runs) < min_attempts:
-        return None
-    
-    runs.reverse() # Chronological order
-    signatures = []
-    snapshot_ids = []
-    
-    for run in runs:
-        if run.verdict in (RunVerdict.ACCEPTED, None):
-            return None # Breaks sequence
-        signatures.append(_normalize_error(run))
-        snapshot_ids.append(run.snapshot_id)
-        
-    if len(set(signatures)) > 1:
-        return None # Different failures
-        
-    # Check code change metric
-    stmt_snaps = select(CodeSnapshot).where(CodeSnapshot.id.in_(snapshot_ids))
-    snaps_db = db.execute(stmt_snaps).scalars().all()
-    snap_map = {s.id: s for s in snaps_db}
-    
-    max_change = 0.0
-    for i in range(1, len(runs)):
-        s1 = snap_map.get(runs[i-1].snapshot_id)
-        s2 = snap_map.get(runs[i].snapshot_id)
-        if s1 and s2:
-            try:
-                c1 = storage_adapter.download_code_snapshot(s1.object_key)
-                c2 = storage_adapter.download_code_snapshot(s2.object_key)
-            except StorageUnavailable:
-                # Evidence cannot be verified without the code (REQ-SIGNAL-003): no signal
-                return None
-            change = _code_change_ratio(c1, c2)
-            max_change = max(max_change, change)
-            
-    if max_change > max_change_ratio:
+def evaluate_repeated_failure(session: CodingSession, db: Session, through_run: Optional[Run] = None) -> Optional[AttentionSignal]:
+    """Count the current run failure streak; unresolved/system failures are unknown."""
+    stmt = select(Run).where(Run.session_id == session.id)
+    if through_run is not None:
+        stmt = stmt.where(or_(Run.created_at < through_run.created_at,
+                              and_(Run.created_at == through_run.created_at, Run.id <= through_run.id)))
+    stmt = stmt.order_by(desc(Run.created_at), desc(Run.id))
+    failures = []
+    for run in db.scalars(stmt):
+        status = getattr(run.status, "value", run.status)
+        verdict = getattr(run.verdict, "value", run.verdict)
+        if status != "COMPLETED" or verdict is None or verdict == "INTERNAL_ERROR":
+            return None
+        if verdict == "ACCEPTED":
+            break
+        failures.append(run)
+    if len(failures) < settings.SIGNAL_REPEATED_FAILURE_MIN_ATTEMPTS:
         return None
 
-    last_run = runs[-1]
-    dedup_key = f"RF:{session.id}:{last_run.id}"
-    
+    failures.reverse()
+    first_run, last_run = failures[0], failures[-1]
     evidence = {
-        # Authoritative canonical contract (DCR SPNC_RF_RUN_EVIDENCE_CONTRACT / docs/01_DOMAIN.md §1.8)
         "problem_id": str(session.problem_id),
         "target_entity": "RUN",
-        "run_count": len(runs),
-        "failed_count": len(runs),
-        "verdicts": [getattr(r.verdict, "value", str(r.verdict)) for r in runs],
-        "time_range_start": runs[0].created_at.isoformat(),
+        "run_count": len(failures),
+        "failed_count": len(failures),
+        "verdicts": [getattr(r.verdict, "value", r.verdict) for r in failures],
+        "time_range_start": first_run.created_at.isoformat(),
         "time_range_end": last_run.created_at.isoformat(),
-        # Preserved Phase 08 legacy diagnostic fields for backward compatibility
         "session_id": str(session.id),
-        "run_ids": [str(r.id) for r in runs],
-        "snapshot_ids": [str(sid) for sid in snapshot_ids],
-        "failure_signature": signatures[0],
-        "attempt_count": min_attempts,
-        "max_code_change_ratio": max_change,
-        "configured_max_ratio": max_change_ratio,
-        "last_run_at": last_run.created_at.isoformat()
+        "run_ids": [str(r.id) for r in failures],
+        "snapshot_ids": [str(r.snapshot_id) for r in failures],
+        "attempt_count": len(failures),
+        "last_run_at": last_run.created_at.isoformat(),
     }
-    
     return AttentionSignal(
         student_id=session.student_id,
         session_id=session.id,
         signal_type=SignalType.REPEATED_FAILURE,
-        rule_version=settings.SIGNAL_RULE_VERSION,
+        rule_version="1.2.0",
         evidence=evidence,
-        dedup_key=dedup_key
+        dedup_key=f"RF:{session.id}:{last_run.id}",
     )
 
 _count_loc = count_loc
+
+
+def _code_change_ratio(code1: str, code2: str) -> float:
+    """Return the changed fraction of non-blank lines, independent of LF/CRLF."""
+    lines1 = [line for line in code1.splitlines() if line.strip()]
+    lines2 = [line for line in code2.splitlines() if line.strip()]
+    if not lines1 and not lines2:
+        return 0.0
+    return 1.0 - difflib.SequenceMatcher(None, lines1, lines2).ratio()
 
 def evaluate_loc_anomaly(session: CodingSession, db: Session) -> Optional[AttentionSignal]:
     min_cohort = settings.SIGNAL_LOC_MIN_COHORT_SIZE

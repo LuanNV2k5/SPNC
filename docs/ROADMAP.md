@@ -1,7 +1,8 @@
 # ROADMAP — next phases and go-live gate
 
-> **Status:** APPROVED 2026-10-29 by the Project Owner (see PROJECT_PROVENANCE_LOG.md, "Roadmap after Phase 19")
-> **Baseline:** `phase-19-retention-locked`
+> **Status:** Updated after local consolidation, 2026-12-06. The Phase 19 ordering and go-live gate below remain historical decisions.
+> **Locked UI baseline:** Phases 20A–20E and 21A–21B remain represented by their lock tags; consolidated demo work is now on local `main` at merge `b60c700`.
+> **Current handoff:** [53_LOCAL_FUNCTIONAL_HANDOFF.md](53_LOCAL_FUNCTIONAL_HANDOFF.md). The local demo and regression status below supersede the older uncommitted-worktree handoff wording.
 
 This file records **ordering decisions and gates** between phases. It is not a specification: every phase listed here still goes spec → Project Owner approval → implementation with tests → regression → lock (PROJECT_RULES).
 
@@ -15,18 +16,17 @@ This file records **ordering decisions and gates** between phases. It is not a s
 | 2 Backup and restore | 18 (docs/44) | `phase-18-backup-locked` |
 | 3 Retention purge | 19 (docs/45) | `phase-19-retention-locked` |
 
-## 2. Next: frontend phase
-The frontend is the next phase. Its specification **must** contain a decision on how the browser reaches the API, because the backend has no CORS configuration today (no `CORSMiddleware` in `app/main.py`, no reverse proxy in `docker-compose.yml`). A browser page served from another origin (for example a dev server on `localhost:5173` calling `localhost:8000`) is blocked.
+## 2. Functional UI state and next handoff
 
-The frontend spec presents at least these options, each with a recommendation:
+Phases 20A and 20B are locked. Teacher problem authoring (20C) and its UI polish (20D) are marked implemented and verified in docs/48–49; Phase 20E, teacher exam management (21A), and student exam-taking (21B) have lock tags. See the provenance log for each lock. The running local demo is the deployment target for now; there is no go-live decision.
 
-| Option | What | Notes for the spec |
-|---|---|---|
-| (a) CORS in the API | `CORSMiddleware` with an explicit origin list from configuration (e.g. `CORS_ALLOW_ORIGINS`), never `*` in production | Auth uses `Authorization: Bearer` headers, not cookies, so credentials mode is not needed. Allowed methods and headers must include `Authorization`, `Content-Type` and `X-Request-ID`. |
-| (b) Same origin via reverse proxy | One host serves the frontend build, `/api/v1/...` including the WebSocket (`/api/v1/ws/teacher`), e.g. NGINX as in docs/10 | No CORS needed. TLS terminates at the proxy. WebSocket upgrade headers are forwarded. `/metrics` port 9100 stays unpublished (docs/43 §4.3). |
-| (c) Both | (b) in production, (a) only for local development | |
+The consolidated local `main` includes account management, teacher class edit and member removal, server-side pagination/search, student submission details, password-change navigation, admin observation/trace export/filtering, aggregate statistics, judge corrections, and trace/snapshot recovery follow-ups. See docs/53 and docs/57 for commits and verification. This is a local demo consolidation, not a new phase lock or go-live approval.
 
-Also in that spec: WebSocket connections are not covered by CORS, so the spec states whether the WebSocket endpoint checks `Origin`.
+After this handoff, the remaining functional work is ordered by concrete user impact:
+
+1. The current local demo has been browser-checked for teacher/student flows, including reload session recovery, live observation, V1 idle/failure signals, optional input/output descriptions and their edit logs, Python Run and Submit, and hidden-result handling. The earlier documented 23-test Playwright acceptance and admin checks are recorded in docs/53; this consolidation turn did not repeat an admin browser login.
+2. Accepted trace diffs after referenced snapshots replay, including trace-only sessions. Unsent browser changes remain on the old device; trace gaps (even with a newer snapshot) and unanchored post-snapshot changes block recovery with a clear error instead of showing possibly wrong code.
+3. Server-side title search and 20-item pagination are included on `main`. Current merged-root frontend lint, unit tests and production build, plus the full backend regression, passed; see docs/53 and docs/57. See docs/54 for the remaining release and production sequence.
 
 ## 3. Go-live gate G1 (hard)
 **Before the first real user** (any real student or teacher account, or real student data on a deployment), both items below are done, each through its own locked phase. Until then the system runs only with test or demo data.
@@ -39,4 +39,4 @@ Also in that spec: WebSocket connections are not covered by CORS, so the spec st
 G1 is checked when the go-live decision is taken: the lock entries of the two phases are cited in PROJECT_PROVENANCE_LOG next to that decision.
 
 ## 4. Deferred (no fixed order)
-Load test (after the frontend exists, so the client's real trace and checkpoint rhythm is measured); compose `healthcheck:` for `api` using `/ready`; the metrics deferred in docs/43 §7.4; dashboards; enabling the daily retention purge (`RETENTION_PURGE_ENABLED`, after a backup, RUNBOOK §10; nothing is older than 180 days yet); trace partitioning (docs/17 §4); trace export to cold storage and audit-log expiry (docs/45 §3.9).
+Load test with real browser trace and checkpoint rhythm; compose `healthcheck:` for `api` using `/ready`; the metrics deferred in docs/43 §7.4; dashboards; enabling the daily retention purge (`RETENTION_PURGE_ENABLED`, after a backup, RUNBOOK §10); trace partitioning (docs/17 §4); trace export to cold storage and audit-log expiry (docs/45 §3.9). Order and acceptance gates: [54_PRODUCTION_READINESS_PLAN.md](54_PRODUCTION_READINESS_PLAN.md).

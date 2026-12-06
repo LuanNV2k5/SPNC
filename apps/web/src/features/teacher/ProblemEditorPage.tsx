@@ -1,8 +1,12 @@
-import { Badge, Box, Button, Center, Group, Loader, Paper, Stack, Tabs, Text, Title } from "@mantine/core";
+import { LoaderCircle } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent } from "../../components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { tt } from "../../i18n/vi";
 import { ErrorAlert } from "../../ui/ErrorAlert";
+import { PageHeader } from "../../ui/PageHeader";
 import { ProblemForm } from "./ProblemForm";
 import { PublicationsPanel } from "./PublicationsPanel";
 import { TestCasesPanel } from "./TestCasesPanel";
@@ -28,34 +32,33 @@ export function ProblemEditorPage() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["t", "problems"] }); navigate("/teacher/problems", { replace: true }); },
   });
 
-  if (editing && query.isPending) return <Center py={80}><Loader /></Center>;
+  if (editing && query.isPending) return <div className="flex justify-center py-20" role="status" aria-label="Đang tải đề bài"><LoaderCircle className="animate-spin text-blue-600" /></div>;
   if (editing && !query.data) return <ErrorAlert error={query.error} />;
   const problem = query.data;
   const initial = problem ? draftFromProblem(problem) : emptyProblemDraft();
 
   return (
-    <Stack gap="xl">
-      <Box>
-        <Button component={Link} to="/teacher/problems" variant="subtle" size="compact-sm" mb="md">← {tt.problems.back}</Button>
-        <Group justify="space-between" align="flex-start">
-          <Box>
-            <Group gap="sm"><Title order={2}>{problem ? problem.title : tt.problems.create}</Title>{problem && <Badge variant="dot" color={problem.visibility === "PUBLIC" ? "teal" : problem.visibility === "CLASS" ? "blue" : "gray"}>{tt.problems.visibility[problem.visibility as keyof typeof tt.problems.visibility]}</Badge>}</Group>
-            <Text c="dimmed" mt={7}>{problem ? "Hoàn thiện nội dung, bộ kiểm thử và phân phối bài tập từ một nơi." : "Tạo khung đề bài trước; testcase và phát hành sẽ mở sau khi lưu."}</Text>
-          </Box>
-        {problem && <Button color="red" variant="light" loading={remove.isPending} onClick={() => window.confirm(tt.problems.deleteConfirm) && remove.mutate()}>{tt.problems.actions.delete}</Button>}
-        </Group>
-      </Box>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <Button asChild variant="ghost" size="sm"><Link to="/teacher/problems">{tt.problems.back}</Link></Button>
+        <PageHeader
+          eyebrow={problem ? "Chỉnh sửa đề bài" : "Tạo học liệu mới"}
+          title={problem ? problem.title : tt.problems.create}
+          description={problem ? "Hoàn thiện nội dung, bộ kiểm thử và phạm vi phát hành tại đây." : "Tạo khung đề bài trước; testcase và phát hành sẽ mở sau khi lưu."}
+          action={problem && <div className="flex items-center gap-2"><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{tt.problems.visibility[problem.visibility as keyof typeof tt.problems.visibility]}</span><Button variant="destructive" disabled={remove.isPending} onClick={() => window.confirm(tt.problems.deleteConfirm) && remove.mutate()}>{tt.problems.actions.delete}</Button></div>}
+        />
+      </div>
       <ErrorAlert error={save.error ?? remove.error} />
       {problem ? (
-        <Tabs defaultValue="content" keepMounted={false} className="editor-tabs">
-          <Tabs.List grow><Tabs.Tab value="content">1 · {tt.problems.tabs.content}</Tabs.Tab><Tabs.Tab value="tests">2 · {tt.problems.tabs.tests}</Tabs.Tab><Tabs.Tab value="publications">3 · {tt.problems.tabs.publications}</Tabs.Tab></Tabs.List>
-          <Tabs.Panel value="content" pt="xl"><ProblemForm key={problem.updated_at} initial={initial} submitLabel={tt.problems.actions.save} pending={save.isPending} onSubmit={(draft) => save.mutate(draft)} /></Tabs.Panel>
-          <Tabs.Panel value="tests" pt="xl"><Paper className="surface-card" p={{ base: "md", sm: "xl" }}><TestCasesPanel problemId={problem.id} /></Paper></Tabs.Panel>
-          <Tabs.Panel value="publications" pt="xl"><Paper className="surface-card" p={{ base: "md", sm: "xl" }}><PublicationsPanel problem={problem} /></Paper></Tabs.Panel>
+        <Tabs defaultValue="content">
+          <TabsList><TabsTrigger value="content">{tt.problems.tabs.content}</TabsTrigger><TabsTrigger value="tests">{tt.problems.tabs.tests}</TabsTrigger><TabsTrigger value="publications">{tt.problems.tabs.publications}</TabsTrigger></TabsList>
+          <TabsContent value="content" forceMount className="data-[state=inactive]:hidden"><ProblemForm key={problem.updated_at} initial={initial} submitLabel={tt.problems.actions.save} pending={save.isPending} onSubmit={(draft) => save.mutate(draft)} /></TabsContent>
+          <TabsContent value="tests" forceMount className="data-[state=inactive]:hidden"><Card><CardContent className="pt-6"><TestCasesPanel problemId={problem.id} /></CardContent></Card></TabsContent>
+          <TabsContent value="publications" forceMount className="data-[state=inactive]:hidden"><Card><CardContent className="pt-6"><PublicationsPanel problem={problem} /></CardContent></Card></TabsContent>
         </Tabs>
       ) : (
         <ProblemForm initial={initial} submitLabel={tt.problems.create} pending={save.isPending} onSubmit={(draft) => save.mutate(draft)} />
       )}
-    </Stack>
+    </div>
   );
 }

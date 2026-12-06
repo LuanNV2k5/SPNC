@@ -1,15 +1,14 @@
-import { Box, Group, Text, Title } from "@mantine/core";
 import type { ReactNode } from "react";
 
 export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: ReactNode; description?: string; action?: ReactNode }) {
   return (
-    <Group justify="space-between" align="flex-end" gap="lg">
-      <Box>
-        {eyebrow && <Text size="xs" fw={700} c="indigo" tt="uppercase" lts="0.1em">{eyebrow}</Text>}
-        <Title order={2} mt={eyebrow ? 4 : 0}>{title}</Title>
-        {description && <Text c="dimmed" mt={6}>{description}</Text>}
-      </Box>
-      {action}
-    </Group>
+    <header className="spnc-page-header">
+      <div className="spnc-page-heading">
+        {eyebrow && <p className="spnc-page-eyebrow">{eyebrow}</p>}
+        <h2 className="spnc-page-title">{title}</h2>
+        {description && <p className="spnc-page-description">{description}</p>}
+      </div>
+      {action && <div className="spnc-page-action">{action}</div>}
+    </header>
   );
 }

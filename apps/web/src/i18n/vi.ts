@@ -118,8 +118,11 @@ const errorTexts: Record<string, string> = {
   LANGUAGE_NOT_SUPPORTED: "Bài này không hỗ trợ ngôn ngữ đã chọn.",
   SESSION_NOT_FOUND: "Không tìm thấy phiên làm bài.",
   SESSION_NOT_ACTIVE: "Phiên làm bài đã kết thúc.",
+  IO_DESCRIPTION_REQUIRED: "Hãy mô tả cả đầu vào và đầu ra trước khi chạy hoặc nộp code.",
   TRACE_NOT_FLUSHED: "Còn hoạt động chưa gửi lên máy chủ.",
   TRACE_SEQUENCE_CONFLICT: "Dữ liệu hoạt động bị xung đột. Vui lòng báo cho giáo viên kèm mã yêu cầu.",
+  RECOVERY_TRACE_INCOMPLETE: "Chưa thể khôi phục mã an toàn vì lịch sử chỉnh sửa chưa đầy đủ. Hãy thử tải lại; nếu vẫn lỗi, báo giáo viên kèm mã yêu cầu.",
+  SNAPSHOT_CONTENT_MISSING: "Bản mã đã lưu không có trong kho. Hãy báo giáo viên kèm mã yêu cầu.",
   STORAGE_UNAVAILABLE: "Kho lưu mã nguồn tạm thời không sẵn sàng, vui lòng thử lại.",
   INTERNAL_ERROR: "Lỗi máy chủ.",
   RESULT_TIMEOUT: "Chưa có kết quả, hãy xem lại sau.",
@@ -286,8 +289,12 @@ export const tt = {
     EDITOR_CHANGED: "Sửa code",
     SNAPSHOT_CREATED: "Lưu bản code",
     RUN_REQUESTED: "Chạy thử",
+    RUN_CLICKED: "Bấm chạy thử",
+    RUN_REQUEST_FAILED: "Chưa thể gửi hoặc nhận kết quả chạy thử",
+    RUN_RESULT_SERVER: "Có kết quả chạy thử (máy chủ)",
     RUN_COMPLETED: "Có kết quả chạy thử",
     SESSION_CHECKPOINT: "Lưu định kỳ",
+    STUDENT_IO_DESCRIPTION_SAVED: "Ghi nhận mô tả đầu vào/đầu ra",
     SUBMISSION_CREATED: "Nộp bài",
     SESSION_ENDED: "Kết thúc phiên",
   } as Record<string, string>,
@@ -313,7 +320,7 @@ export function signalSummary(type: string, ev: Record<string, unknown>): string
     case "FAST_FIRST_CODE":
       return `Bắt đầu gõ code ${seconds(ev.delta_seconds ?? ev.elapsed_seconds)} giây sau khi mở đề (ngưỡng ${seconds(ev.threshold_seconds)} giây)`;
     case "REPEATED_FAILURE":
-      return `Chạy thử chưa đạt ${String(ev.failed_count ?? ev.run_count)} lần liên tiếp, code thay đổi ít giữa các lần`;
+      return `Chạy thử chưa đạt ${String(ev.failed_count ?? ev.run_count)} lần liên tiếp`;
     case "LOC_ANOMALY":
       return `Số dòng code ${String(ev.observed_loc)} so với trung vị ${String(ev.context_median_loc)} của bài (chênh ${String(ev.delta)})`;
     default:

@@ -38,6 +38,17 @@
             "title": "Action",
             "type": "string"
           },
+          "actor_full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Full Name"
+          },
           "actor_id": {
             "anyOf": [
               {
@@ -49,6 +60,17 @@
               }
             ],
             "title": "Actor Id"
+          },
+          "actor_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Username"
           },
           "id": {
             "format": "uuid",
@@ -130,10 +152,32 @@
             "title": "Name",
             "type": "string"
           },
+          "owner_full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Full Name"
+          },
           "owner_id": {
             "format": "uuid",
             "title": "Owner Id",
             "type": "string"
+          },
+          "owner_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Username"
           }
         },
         "required": [
@@ -176,6 +220,85 @@
           "size"
         ],
         "title": "AdminClassListResponse",
+        "type": "object"
+      },
+      "AdminClassStatisticsItem": {
+        "properties": {
+          "academic_year": {
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "accepted_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Ratio"
+          },
+          "accepted_submission_count": {
+            "title": "Accepted Submission Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "judged_submission_count": {
+            "title": "Judged Submission Count",
+            "type": "integer"
+          },
+          "latest_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Activity At"
+          },
+          "manager_name": {
+            "title": "Manager Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "student_count": {
+            "title": "Student Count",
+            "type": "integer"
+          },
+          "submission_count": {
+            "title": "Submission Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "academic_year",
+          "manager_name",
+          "student_count",
+          "session_count",
+          "submission_count",
+          "judged_submission_count",
+          "accepted_submission_count",
+          "accepted_ratio",
+          "latest_activity_at"
+        ],
+        "title": "AdminClassStatisticsItem",
         "type": "object"
       },
       "AdminDashboardSummaryResponse": {
@@ -296,6 +419,206 @@
         "title": "AdminExamListResponse",
         "type": "object"
       },
+      "AdminExamStatisticsItem": {
+        "properties": {
+          "accepted_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Ratio"
+          },
+          "accepted_submission_count": {
+            "title": "Accepted Submission Count",
+            "type": "integer"
+          },
+          "assigned_class_count": {
+            "title": "Assigned Class Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "judged_submission_count": {
+            "title": "Judged Submission Count",
+            "type": "integer"
+          },
+          "latest_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Activity At"
+          },
+          "manager_name": {
+            "title": "Manager Name",
+            "type": "string"
+          },
+          "participant_count": {
+            "title": "Participant Count",
+            "type": "integer"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submission_count": {
+            "title": "Submission Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "manager_name",
+          "assigned_class_count",
+          "participant_count",
+          "session_count",
+          "submission_count",
+          "judged_submission_count",
+          "accepted_submission_count",
+          "accepted_ratio",
+          "latest_activity_at"
+        ],
+        "title": "AdminExamStatisticsItem",
+        "type": "object"
+      },
+      "AdminObservedSession": {
+        "properties": {
+          "class_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Class Names",
+            "type": "array"
+          },
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "exam_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Title"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latest_activity_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Activity At"
+          },
+          "latest_submission_verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Submission Verdict"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "problem_id": {
+            "format": "uuid",
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "problem_title": {
+            "title": "Problem Title",
+            "type": "string"
+          },
+          "signal_count": {
+            "title": "Signal Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "student_name": {
+            "title": "Student Name",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "student_id",
+          "student_name",
+          "username",
+          "class_names",
+          "problem_id",
+          "problem_title",
+          "context",
+          "status",
+          "opened_at",
+          "signal_count"
+        ],
+        "title": "AdminObservedSession",
+        "type": "object"
+      },
       "AdminRetentionHoldRequest": {
         "properties": {
           "hold": {
@@ -314,6 +637,37 @@
           "reason"
         ],
         "title": "AdminRetentionHoldRequest",
+        "type": "object"
+      },
+      "AdminSessionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminObservedSession"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "AdminSessionList",
         "type": "object"
       },
       "AdminSettingsPatchRequest": {
@@ -360,6 +714,314 @@
           "idle_threshold_minutes"
         ],
         "title": "AdminSettingsResponse",
+        "type": "object"
+      },
+      "AdminSignalItem": {
+        "properties": {
+          "class_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Class Names",
+            "type": "array"
+          },
+          "detected_at": {
+            "format": "date-time",
+            "title": "Detected At",
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "problem_title": {
+            "title": "Problem Title",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "signal_type": {
+            "title": "Signal Type",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "student_name": {
+            "title": "Student Name",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "student_id",
+          "student_name",
+          "username",
+          "class_names",
+          "problem_title",
+          "signal_type",
+          "status",
+          "detected_at",
+          "evidence"
+        ],
+        "title": "AdminSignalItem",
+        "type": "object"
+      },
+      "AdminSignalList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSignalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "AdminSignalList",
+        "type": "object"
+      },
+      "AdminStatisticsSummary": {
+        "properties": {
+          "accepted_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Ratio"
+          },
+          "accepted_submission_count": {
+            "title": "Accepted Submission Count",
+            "type": "integer"
+          },
+          "entity_count": {
+            "title": "Entity Count",
+            "type": "integer"
+          },
+          "judged_submission_count": {
+            "title": "Judged Submission Count",
+            "type": "integer"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "student_scope_count": {
+            "title": "Student Scope Count",
+            "type": "integer"
+          },
+          "submission_count": {
+            "title": "Submission Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_count",
+          "student_scope_count",
+          "session_count",
+          "submission_count",
+          "judged_submission_count",
+          "accepted_submission_count",
+          "accepted_ratio"
+        ],
+        "title": "AdminStatisticsSummary",
+        "type": "object"
+      },
+      "AdminSystemStatisticsResponse": {
+        "properties": {
+          "classes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdminClassStatisticsItem"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "exams": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdminExamStatisticsItem"
+            },
+            "title": "Exams",
+            "type": "array"
+          },
+          "group_by": {
+            "title": "Group By",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AdminStatisticsSummary"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group_by",
+          "summary",
+          "total",
+          "page",
+          "size"
+        ],
+        "title": "AdminSystemStatisticsResponse",
+        "type": "object"
+      },
+      "AdminTimeline": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AdminTraceEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "session": {
+            "$ref": "#/components/schemas/AdminObservedSession"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/AdminSignalItem"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          },
+          "snapshots": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          },
+          "state": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "State",
+            "type": "object"
+          },
+          "total_events": {
+            "title": "Total Events",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session",
+          "events",
+          "total_events",
+          "skip",
+          "limit",
+          "state",
+          "signals",
+          "snapshots"
+        ],
+        "title": "AdminTimeline",
+        "type": "object"
+      },
+      "AdminTraceEvent": {
+        "properties": {
+          "client_timestamp": {
+            "format": "date-time",
+            "title": "Client Timestamp",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "sequence_number": {
+            "title": "Sequence Number",
+            "type": "integer"
+          },
+          "server_timestamp": {
+            "format": "date-time",
+            "title": "Server Timestamp",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "sequence_number",
+          "event_type",
+          "client_timestamp",
+          "server_timestamp",
+          "payload"
+        ],
+        "title": "AdminTraceEvent",
         "type": "object"
       },
       "AdminUserCreateRequest": {
@@ -482,6 +1144,21 @@
           "size"
         ],
         "title": "AdminUserListResponse",
+        "type": "object"
+      },
+      "AdminUserPasswordResetRequest": {
+        "properties": {
+          "temporary_password": {
+            "maxLength": 72,
+            "minLength": 12,
+            "title": "Temporary Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "temporary_password"
+        ],
+        "title": "AdminUserPasswordResetRequest",
         "type": "object"
       },
       "AdminUserPatchRequest": {
@@ -1794,6 +2471,17 @@
       },
       "ObservedSessionItem": {
         "properties": {
+          "consecutive_run_failures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consecutive Run Failures"
+          },
           "context": {
             "title": "Context",
             "type": "string"
@@ -1855,6 +2543,36 @@
               }
             ],
             "title": "First Code At"
+          },
+          "first_run_delay_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "NO_CLICK",
+                  "MISSING_CLICK",
+                  "MISSING_OPEN",
+                  "CLOCK_MISSING",
+                  "CLOCK_MISMATCH",
+                  "CLOCK_REVERSED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Run Delay Reason"
+          },
+          "first_run_delay_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Run Delay Seconds"
           },
           "id": {
             "format": "uuid",
@@ -2223,6 +2941,11 @@
             ],
             "title": "Output Format"
           },
+          "require_io_explanation": {
+            "default": false,
+            "title": "Require Io Explanation",
+            "type": "boolean"
+          },
           "supported_languages": {
             "default": [
               "CPP17",
@@ -2368,6 +3091,11 @@
             "title": "Owner Id",
             "type": "string"
           },
+          "require_io_explanation": {
+            "default": false,
+            "title": "Require Io Explanation",
+            "type": "boolean"
+          },
           "supported_languages": {
             "items": {
               "type": "string"
@@ -2476,6 +3204,17 @@
             ],
             "title": "Output Format"
           },
+          "require_io_explanation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Io Explanation"
+          },
           "supported_languages": {
             "anyOf": [
               {
@@ -2525,6 +3264,33 @@
           }
         },
         "title": "ProblemUpdateRequest",
+        "type": "object"
+      },
+      "ProfileUpdateRequest": {
+        "properties": {
+          "avatar_data": {
+            "anyOf": [
+              {
+                "maxLength": 175000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Data"
+          },
+          "full_name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "ProfileUpdateRequest",
         "type": "object"
       },
       "PublicationListResponse": {
@@ -2852,90 +3618,6 @@
         "title": "ScoreSummary",
         "type": "object"
       },
-      "ScratchpadHistoryResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ScratchpadRevisionResponse"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total"
-        ],
-        "title": "ScratchpadHistoryResponse",
-        "type": "object"
-      },
-      "ScratchpadRequest": {
-        "properties": {
-          "client_timestamp": {
-            "format": "date-time",
-            "title": "Client Timestamp",
-            "type": "string"
-          },
-          "content": {
-            "description": "Scratchpad content (max 50KB)",
-            "maxLength": 50000,
-            "title": "Content",
-            "type": "string"
-          }
-        },
-        "required": [
-          "content",
-          "client_timestamp"
-        ],
-        "title": "ScratchpadRequest",
-        "type": "object"
-      },
-      "ScratchpadRevisionResponse": {
-        "properties": {
-          "client_timestamp": {
-            "format": "date-time",
-            "title": "Client Timestamp",
-            "type": "string"
-          },
-          "content": {
-            "title": "Content",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "revision_sequence": {
-            "title": "Revision Sequence",
-            "type": "integer"
-          },
-          "server_timestamp": {
-            "format": "date-time",
-            "title": "Server Timestamp",
-            "type": "string"
-          },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "session_id",
-          "revision_sequence",
-          "content",
-          "client_timestamp",
-          "server_timestamp"
-        ],
-        "title": "ScratchpadRevisionResponse",
-        "type": "object"
-      },
       "SessionListResponse": {
         "properties": {
           "items": {
@@ -2965,6 +3647,34 @@
           "items"
         ],
         "title": "SessionListResponse",
+        "type": "object"
+      },
+      "SessionRecoveryResponse": {
+        "properties": {
+          "last_sequence_number": {
+            "title": "Last Sequence Number",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "TRACE",
+              "SNAPSHOT",
+              "EMPTY"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "source",
+          "last_sequence_number"
+        ],
+        "title": "SessionRecoveryResponse",
         "type": "object"
       },
       "SessionResponse": {
@@ -3075,6 +3785,16 @@
           "student_id": {
             "format": "uuid",
             "title": "Student Id",
+            "type": "string"
+          },
+          "student_input_description": {
+            "default": "",
+            "title": "Student Input Description",
+            "type": "string"
+          },
+          "student_output_description": {
+            "default": "",
+            "title": "Student Output Description",
             "type": "string"
           },
           "termination_source": {
@@ -3321,6 +4041,23 @@
         ],
         "title": "SnapshotReason",
         "type": "string"
+      },
+      "SnapshotRecoveryResponse": {
+        "properties": {
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotResponse"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot",
+          "source_code"
+        ],
+        "title": "SnapshotRecoveryResponse",
+        "type": "object"
       },
       "SnapshotRef": {
         "properties": {
@@ -3597,6 +4334,11 @@
             ],
             "title": "Output Format"
           },
+          "require_io_explanation": {
+            "default": false,
+            "title": "Require Io Explanation",
+            "type": "boolean"
+          },
           "samples": {
             "items": {
               "$ref": "#/components/schemas/ExamSampleCaseResponse"
@@ -3693,6 +4435,78 @@
           "session_count"
         ],
         "title": "StudentStatistics",
+        "type": "object"
+      },
+      "StudentTimelineEvent": {
+        "properties": {
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "problem_title": {
+            "title": "Problem Title",
+            "type": "string"
+          },
+          "server_timestamp": {
+            "format": "date-time",
+            "title": "Server Timestamp",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          }
+        },
+        "required": [
+          "session_id",
+          "problem_title",
+          "event_type",
+          "server_timestamp"
+        ],
+        "title": "StudentTimelineEvent",
+        "type": "object"
+      },
+      "StudentTimelineResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StudentTimelineEvent"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "items"
+        ],
+        "title": "StudentTimelineResponse",
         "type": "object"
       },
       "SubmissionListResponse": {
@@ -4248,10 +5062,13 @@
           "EDITOR_CHANGED",
           "SNAPSHOT_CREATED",
           "RUN_REQUESTED",
+          "RUN_CLICKED",
+          "RUN_REQUEST_FAILED",
           "RUN_COMPLETED",
           "SUBMISSION_CREATED",
           "SESSION_ENDED",
-          "SESSION_CHECKPOINT"
+          "SESSION_CHECKPOINT",
+          "STUDENT_IO_DESCRIPTION_SAVED"
         ],
         "title": "TraceEventType",
         "type": "string"
@@ -4316,6 +5133,17 @@
       },
       "UserResponse": {
         "properties": {
+          "avatar_data": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Data"
+          },
           "email": {
             "format": "email",
             "title": "Email",
@@ -4498,6 +5326,22 @@
               "default": 50,
               "title": "Size",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
             }
           }
         ],
@@ -4818,6 +5662,304 @@
         ]
       }
     },
+    "/api/v1/admin/observation/sessions": {
+      "get": {
+        "operationId": "observe_sessions_api_v1_admin_observation_sessions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "class_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Class Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSessionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Observe Sessions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/observation/sessions/{session_id}/timeline": {
+      "get": {
+        "operationId": "observe_timeline_api_v1_admin_observation_sessions__session_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTimeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Observe Timeline",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/observation/signals": {
+      "get": {
+        "operationId": "observe_signals_api_v1_admin_observation_signals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "class_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Class Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signal_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Signal Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signal_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Signal Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSignalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Observe Signals",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/settings": {
       "get": {
         "operationId": "get_settings_api_v1_admin_settings_get",
@@ -4881,6 +6023,145 @@
           }
         ],
         "summary": "Update Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/statistics": {
+      "get": {
+        "operationId": "get_system_statistics_api_v1_admin_statistics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "group_by",
+            "required": false,
+            "schema": {
+              "default": "class",
+              "enum": [
+                "class",
+                "exam"
+              ],
+              "title": "Group By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "title": "Size",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSystemStatisticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get System Statistics",
         "tags": [
           "admin"
         ]
@@ -5087,6 +6368,64 @@
           }
         ],
         "summary": "Update User",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/reset-password": {
+      "post": {
+        "operationId": "reset_user_password_api_v1_admin_users__user_id__reset_password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserPasswordResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Reset User Password",
         "tags": [
           "admin"
         ]
@@ -5553,6 +6892,50 @@
           }
         ],
         "summary": "Get Me",
+        "tags": [
+          "auth"
+        ]
+      },
+      "patch": {
+        "operationId": "update_profile_api_v1_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Profile",
         "tags": [
           "auth"
         ]
@@ -6111,6 +7494,63 @@
           "academic",
           "classes"
         ]
+      },
+      "get": {
+        "operationId": "get_class_member_api_v1_classes__class_id__members__student_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "class_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Class Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get one class member (Teacher owner only)",
+        "tags": [
+          "academic",
+          "classes"
+        ]
       }
     },
     "/api/v1/classes/{class_id}/statistics": {
@@ -6365,165 +7805,6 @@
         "summary": "[P09-O05] Run history of a session (class-scoped)",
         "tags": [
           "observation"
-        ]
-      }
-    },
-    "/api/v1/classes/{class_id}/students/{student_id}/sessions/{session_id}/scratchpad": {
-      "get": {
-        "operationId": "get_teacher_scratchpad_api_v1_classes__class_id__students__student_id__sessions__session_id__scratchpad_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "class_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Class Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "student_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Student Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScratchpadRevisionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "[P06-N08] View current scratchpad (Teacher)",
-        "tags": [
-          "trace"
-        ]
-      }
-    },
-    "/api/v1/classes/{class_id}/students/{student_id}/sessions/{session_id}/scratchpad/history": {
-      "get": {
-        "operationId": "get_teacher_scratchpad_history_api_v1_classes__class_id__students__student_id__sessions__session_id__scratchpad_history_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "class_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Class Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "student_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Student Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "skip",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Skip",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 10,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScratchpadHistoryResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "[P06-N08-History] View scratchpad history (Teacher)",
-        "tags": [
-          "trace"
         ]
       }
     },
@@ -7058,6 +8339,87 @@
           }
         ],
         "summary": "[P09-B01] Change attention signal status (ACK / DISMISS / reopen)",
+        "tags": [
+          "observation"
+        ]
+      }
+    },
+    "/api/v1/classes/{class_id}/students/{student_id}/timeline": {
+      "get": {
+        "operationId": "get_student_timeline_api_v1_classes__class_id__students__student_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "class_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Class Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentTimelineResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Timeline of events across the student's visible sessions",
         "tags": [
           "observation"
         ]
@@ -7930,6 +9292,102 @@
         ]
       }
     },
+    "/api/v1/my/coding-sessions/{session_id}/latest-snapshot": {
+      "get": {
+        "operationId": "get_my_latest_snapshot_api_v1_my_coding_sessions__session_id__latest_snapshot_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotRecoveryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get own active session's latest saved code for device recovery",
+        "tags": [
+          "trace"
+        ]
+      }
+    },
+    "/api/v1/my/coding-sessions/{session_id}/recovery": {
+      "get": {
+        "operationId": "recover_my_session_api_v1_my_coding_sessions__session_id__recovery_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionRecoveryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Recover own active session from saved source and accepted editor changes",
+        "tags": [
+          "trace"
+        ]
+      }
+    },
     "/api/v1/my/coding-sessions/{session_id}/runs": {
       "get": {
         "description": "List runs for a coding session.",
@@ -8096,110 +9554,6 @@
         "summary": "Get Run",
         "tags": [
           "run"
-        ]
-      }
-    },
-    "/api/v1/my/coding-sessions/{session_id}/scratchpad": {
-      "get": {
-        "operationId": "get_my_scratchpad_api_v1_my_coding_sessions__session_id__scratchpad_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScratchpadRevisionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "[P06-N01] Get current scratchpad (Student)",
-        "tags": [
-          "trace"
-        ]
-      },
-      "put": {
-        "operationId": "update_my_scratchpad_api_v1_my_coding_sessions__session_id__scratchpad_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScratchpadRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScratchpadRevisionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "[P06-N02] Update scratchpad / checkpoint (Student)",
-        "tags": [
-          "trace"
         ]
       }
     },
@@ -9394,6 +10748,23 @@
                 }
               ],
               "title": "Visibility"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
             }
           }
         ],

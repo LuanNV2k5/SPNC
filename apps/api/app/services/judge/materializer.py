@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Dict, Any, List
 
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func, and_, delete
+from sqlalchemy import select, func, and_, delete, or_
 from sqlalchemy.dialects.postgresql import insert
 
 from app.core.config import settings
@@ -104,7 +104,7 @@ def _process_rf_sessions(db: Session, since_dt: datetime, batch_size: int, metri
         stmt = (
             select(CodingSession)
             .join(Run)
-            .where(Run.created_at >= since_dt)
+            .where(or_(Run.created_at >= since_dt, Run.updated_at >= since_dt))
             .distinct()
             .order_by(CodingSession.id)
             .offset(offset)
@@ -117,11 +117,16 @@ def _process_rf_sessions(db: Session, since_dt: datetime, batch_size: int, metri
         for session in candidates:
             metrics["candidates_evaluated"] += 1
             try:
-                rf_signal = evaluate_repeated_failure(session, db)
-                if rf_signal:
-                    inserted = materialize_signal(db, rf_signal)
-                    if inserted:
-                        metrics["signals_materialized"] += 1
+                recent_runs = db.scalars(select(Run).where(
+                    Run.session_id == session.id,
+                    or_(Run.created_at >= since_dt, Run.updated_at >= since_dt),
+                ).order_by(Run.created_at, Run.id)).all()
+                for run in recent_runs:
+                    rf_signal = evaluate_repeated_failure(session, db, through_run=run)
+                    if rf_signal:
+                        inserted = materialize_signal(db, rf_signal)
+                        if inserted:
+                            metrics["signals_materialized"] += 1
             except Exception as e:
                 db.rollback()
                 logger.error(f"Error evaluating RF for session {session.id}: {e}")

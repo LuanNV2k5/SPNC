@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.services.judge.materializer import run_cycle
 from app.models.observation import AttentionSignal, SignalType
-from app.models.run_submit import Run, RunVerdict
+from app.models.run_submit import Run, RunStatus, RunVerdict
 from app.models.trace import CodeSnapshot
 
 pytestmark = pytest.mark.asyncio(loop_scope="function")
@@ -98,6 +98,7 @@ def _create_run(db, session_id, verdict, error_msg, offset_sec=0):
     run = Run(
         session_id=session_id,
         snapshot_id=snap.id,
+        status=RunStatus.COMPLETED if verdict is not None else RunStatus.PENDING,
         verdict=verdict,
         created_at=datetime.now(timezone.utc) - timedelta(seconds=offset_sec),
         testcase_results={"compile_error_message": error_msg} if verdict == RunVerdict.COMPILE_ERROR else {}
@@ -168,3 +169,27 @@ def test_c_rf_06_stale_ignored(db: Session, active_session):
     run_cycle(db, since_dt)
     signals = db.scalars(select(AttentionSignal).where(AttentionSignal.session_id == active_session.id)).all()
     assert len(signals) == 0
+
+
+def test_rf_scheduler_picks_up_old_runs_that_just_finished(db: Session, active_session):
+    for i in range(settings.SIGNAL_REPEATED_FAILURE_MIN_ATTEMPTS):
+        _create_run(db, active_session.id, RunVerdict.COMPILE_ERROR, "error", offset_sec=600 + i)
+    run_cycle(db, datetime.now(timezone.utc) - timedelta(seconds=120))
+    signals = db.scalars(select(AttentionSignal).where(
+        AttentionSignal.session_id == active_session.id,
+        AttentionSignal.signal_type == SignalType.REPEATED_FAILURE,
+    )).all()
+    assert len(signals) == 1
+
+
+def test_rf_streak_is_recorded_even_if_success_precedes_scheduler(db: Session, active_session):
+    for i in range(settings.SIGNAL_REPEATED_FAILURE_MIN_ATTEMPTS):
+        _create_run(db, active_session.id, RunVerdict.COMPILE_ERROR if i == 0 else RunVerdict.RUNTIME_ERROR, "error")
+    _create_run(db, active_session.id, RunVerdict.ACCEPTED, "")
+    run_cycle(db, datetime.now(timezone.utc) - timedelta(hours=1))
+    signals = db.scalars(select(AttentionSignal).where(
+        AttentionSignal.session_id == active_session.id,
+        AttentionSignal.signal_type == SignalType.REPEATED_FAILURE,
+    )).all()
+    assert len(signals) == 1
+    assert signals[0].evidence["failed_count"] == settings.SIGNAL_REPEATED_FAILURE_MIN_ATTEMPTS

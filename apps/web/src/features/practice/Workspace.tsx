@@ -1,7 +1,10 @@
-import { Alert, Badge, Button, Code, Group, Loader, Paper, Stack, Text, Textarea, Title } from "@mantine/core";
+import { LoaderCircle } from "lucide-react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { ApiError } from "../../api/errors";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent } from "../../components/ui/card";
 import { traceTransport } from "../../api/traceTransport";
 import { t } from "../../i18n/vi";
 import {
@@ -26,6 +29,9 @@ interface Props {
   session: P.Session;
   userId: string;
   initialContent: string;
+  requireIoExplanation?: boolean;
+  onReady(sessionId: string): void;
+  recovered?: boolean;
   /** The session is over on the server (submitted or ended). */
   onClosed(): void;
 }
@@ -44,73 +50,85 @@ function RunOutput({ run }: { run: P.Run }) {
   const r = (run.testcase_results ?? {}) as Record<string, unknown>;
   const fields = ["stdout", "stderr", "compile_error_message", "runtime_error_message"].filter((k) => typeof r[k] === "string" && r[k]);
   return (
-    <Stack gap={4} data-testid="run-result">
-      <Group gap="xs">
-        <Badge>{run.status}</Badge>
-        {run.verdict && <Badge color={run.verdict === "ACCEPTED" ? "green" : "red"}>{t.verdicts[run.verdict] ?? run.verdict}</Badge>}
+    <div className="space-y-2" data-testid="run-result">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-700">{run.status}</span>
+        {run.verdict && <span className="rounded-full bg-slate-100 px-3 py-1">{t.verdicts[run.verdict] ?? run.verdict}</span>}
+        {run.execution_memory_kb != null && <span>Bộ nhớ: {run.execution_memory_kb} KB</span>}
         {run.execution_time_ms != null && (
-          <Text size="sm">
+          <span>
             {t.problem.time}: {run.execution_time_ms} ms
-          </Text>
+          </span>
         )}
-      </Group>
+      </div>
       {fields.map((k) => (
         <div key={k}>
-          <Text size="xs" c="dimmed">
+          <p className="text-xs text-slate-500">
             {k}
-          </Text>
-          <Code block>{String(r[k])}</Code>
+          </p>
+          <pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-slate-100 p-4 text-sm">{String(r[k])}</pre>
         </div>
       ))}
-    </Stack>
+    </div>
   );
 }
 
 function SubmissionResult({ submission }: { submission: P.Submission }) {
-  if (!submission.result_visible) return <Text>{t.problem.resultHidden}</Text>;
+  if (!submission.result_visible) return <p>{t.problem.resultHidden}</p>;
   const summary = (submission.judge_result ?? {}) as Record<string, unknown>;
   return (
-    <Stack gap={4} data-testid="submission-result" data-verdict={submission.verdict ?? ""}>
-      <Group gap="xs">
-        <Badge>{submission.status}</Badge>
+    <div className="space-y-2" data-testid="submission-result" data-verdict={submission.verdict ?? ""}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-blue-50 px-3 py-1 text-sm text-blue-700">{submission.status}</span>
         {submission.verdict && (
-          <Badge color={submission.verdict === "ACCEPTED" ? "green" : "red"} size="lg">
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">
             {t.verdicts[submission.verdict] ?? submission.verdict}
-          </Badge>
+          </span>
         )}
         {submission.score != null && (
-          <Text>
+          <span>
             {t.problem.score}: {submission.score}
-          </Text>
+          </span>
         )}
         {typeof summary.passed_count === "number" && (
-          <Text size="sm">
+          <span className="text-sm">
             {String(summary.passed_count)}/{String(summary.total_count)}
-          </Text>
+          </span>
         )}
-      </Group>
-      {typeof summary.compile_error_message === "string" && summary.compile_error_message && <Code block>{summary.compile_error_message}</Code>}
-    </Stack>
+      </div>
+      {typeof summary.compile_error_message === "string" && summary.compile_error_message && <pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-slate-100 p-4 text-sm">{summary.compile_error_message}</pre>}
+    </div>
   );
 }
 
 /** Editor + trace capture + run/submit for one ACTIVE session (docs/46 §3.6). */
-export function Workspace({ session, userId, initialContent, onClosed }: Props) {
+export function Workspace({ session, userId, initialContent, requireIoExplanation = false, onReady, recovered = false, onClosed }: Props) {
   const [recorder, setRecorder] = useState<TraceRecorder | null>(null);
   const [status, setStatus] = useState<RecorderStatus | null>(null);
   const [otherTab, setOtherTab] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [stdin, setStdin] = useState("");
+  const [inputDescription, setInputDescription] = useState(session.student_input_description ?? "");
+  const [outputDescription, setOutputDescription] = useState(session.student_output_description ?? "");
+  const [savedInputDescription, setSavedInputDescription] = useState(session.student_input_description ?? "");
+  const [savedOutputDescription, setSavedOutputDescription] = useState(session.student_output_description ?? "");
+  const [ioReady, setIoReady] = useState(!requireIoExplanation || Boolean(session.student_input_description?.trim() && session.student_output_description?.trim()));
+  const [savingIo, setSavingIo] = useState(false);
   const [busy, setBusy] = useState<"run" | "submit" | "end" | null>(null);
   const [run, setRun] = useState<P.Run | null>(null);
   const [submission, setSubmission] = useState<P.Submission | null>(null);
   const [closed, setClosed] = useState(false);
 
+  const watch = useRef<AbortController | null>(null);
   const recRef = useRef<TraceRecorder | null>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const pasteRef = useRef(false);
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const persistDraftRef = useRef<() => Promise<void>>(async () => {});
   const lastSnapshotContent = useRef(initialContent);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const clockId = useRef(sessionStorage.getItem("spnc-trace-clock") ?? crypto.randomUUID());
 
   // Recorder lifecycle: single writer lock, open, PROBLEM_OPENED on a fresh session
   useEffect(() => {
@@ -131,24 +149,43 @@ export function Workspace({ session, userId, initialContent, onClosed }: Props) 
         onStatus: setStatus,
       });
       if (cancelled) return rec.dispose();
-      if (rec.lastSequence === 0) rec.record("PROBLEM_OPENED", problemOpenedPayload(session.problem_id, session.language));
+      sessionStorage.setItem("spnc-trace-clock", clockId.current);
+      if (rec.lastSequence === 0) rec.record("PROBLEM_OPENED", { ...problemOpenedPayload(session.problem_id, session.language), clock_id: clockId.current });
+      await rec.persist();
+      if (cancelled) return rec.dispose();
+      if (recovered) {
+        // Anchor the recovered text in this device's trace before accepting edits.
+        const snapshot = await P.createSnapshot(session.id, "CHECKPOINT", session.language, initialContent);
+        if (cancelled) return rec.dispose();
+        rec.record("SESSION_CHECKPOINT", checkpointPayload(snapshot.id));
+      }
       recRef.current = rec;
       setRecorder(rec);
+      onReadyRef.current(session.id);
     })().catch(setError);
     return () => {
       cancelled = true;
+      watch.current?.abort();
       rec?.dispose();
       recRef.current = null;
       release?.();
     };
-  }, [session.id, session.problem_id, session.language, userId]);
+  }, [session.id, session.problem_id, session.language, userId, initialContent, recovered]);
 
   // Network and page lifecycle: retry when back online, flush when hidden, beacon on close
   useEffect(() => {
     if (!recorder) return;
     const online = () => recorder.kick();
     const hidden = () => {
-      if (document.visibilityState === "hidden") recorder.kick();
+      if (document.visibilityState === "hidden") {
+        // Save the latest editor buffer as well as the event queue before the
+        // browser backgrounds the tab. The regular draft write is throttled.
+        void persistDraftRef.current();
+        // Drain events created just before tab switch/close. kick() alone can run
+        // before their IndexedDB writes finish, leaving them behind the normal
+        // two-second batch timer while the browser is suspending this page.
+        void recorder.flush(5_000).catch(() => recorder.beacon());
+      }
     };
     const pagehide = () => recorder.beacon();
     window.addEventListener("online", online);
@@ -184,9 +221,26 @@ export function Workspace({ session, userId, initialContent, onClosed }: Props) 
       draftTimer.current = null;
       const content = editorRef.current?.getValue();
       if (content === undefined) return;
-      await (await getTraceStore()).putDraft({ session_id: session.id, user_id: userId, content, updated_at: new Date().toISOString() });
+      try {
+        await (await getTraceStore()).putDraft({ session_id: session.id, user_id: userId, content, updated_at: new Date().toISOString() });
+      } catch (err) {
+        setError(err);
+      }
     }, DRAFT_THROTTLE_MS);
   }, [session.id, userId]);
+
+  const persistDraftNow = useCallback(async () => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = null;
+    const content = editorRef.current?.getValue();
+    if (content === undefined) return;
+    try {
+      await (await getTraceStore()).putDraft({ session_id: session.id, user_id: userId, content, updated_at: new Date().toISOString() });
+    } catch (err) {
+      setError(err);
+    }
+  }, [session.id, userId]);
+  persistDraftRef.current = persistDraftNow;
 
   const onMount: OnMount = (editor) => {
     editorRef.current = editor;
@@ -210,24 +264,58 @@ export function Workspace({ session, userId, initialContent, onClosed }: Props) 
     }
   };
 
+  const ioDirty = inputDescription !== savedInputDescription || outputDescription !== savedOutputDescription;
+  const ioMissingRequired = requireIoExplanation && !ioReady && (!inputDescription.trim() || !outputDescription.trim());
+  const saveIoDescriptions = async () => {
+    const rec = recRef.current;
+    if (!ioDirty) return true;
+    if (!rec || ioMissingRequired || savingIo) return false;
+    setSavingIo(true);
+    setError(null);
+    try {
+      const sequence = rec.record("STUDENT_IO_DESCRIPTION_SAVED", {
+        input_description: inputDescription,
+        output_description: outputDescription,
+      });
+      if (sequence === null) throw new ApiError(null, "TRACE_NOT_FLUSHED", t.problem.flushFailed, "");
+      await flushOrExplain(rec);
+      setSavedInputDescription(inputDescription);
+      setSavedOutputDescription(outputDescription);
+      setIoReady(true);
+      return true;
+    } catch (err) {
+      setError(err);
+      return false;
+    } finally {
+      setSavingIo(false);
+    }
+  };
+
   const doRun = async () => {
     const rec = recorder;
     const content = editorRef.current?.getValue();
-    if (!rec || content === undefined) return;
+    if (!rec || content === undefined || !ioReady) return;
+    rec.record("RUN_CLICKED", { clock_id: clockId.current });
+    const controller = new AbortController();
+    watch.current = controller;
     setBusy("run");
     setError(null);
     setRun(null);
     try {
+      if (ioDirty && !(await saveIoDescriptions())) return;
+      await rec.persist();
       const snap = await P.createSnapshot(session.id, "RUN", session.language, content);
       lastSnapshotContent.current = content;
       const created = await P.createRun(session.id, snap.id, stdin);
       rec.record("RUN_REQUESTED", runRequestedPayload(snap.id, created.id, stdin));
       setRun(created);
-      const done = await P.poll(() => P.getRun(session.id, created.id), (r) => P.isFinished(r.status), 1000, 60_000);
+      const done = await P.poll(() => P.getRun(session.id, created.id), setRun, controller.signal);
       rec.record("RUN_COMPLETED", runCompletedPayload(done));
-      setRun(done);
     } catch (err) {
-      setError(err);
+      if (!controller.signal.aborted) {
+        rec.record("RUN_REQUEST_FAILED", {});
+        setError(err);
+      }
     } finally {
       setBusy(null);
     }
@@ -236,21 +324,26 @@ export function Workspace({ session, userId, initialContent, onClosed }: Props) 
   const doSubmit = async () => {
     const rec = recorder;
     const content = editorRef.current?.getValue();
-    if (!rec || content === undefined || !window.confirm(t.problem.submitConfirm)) return;
+    if (!rec || content === undefined || !ioReady || !window.confirm(t.problem.submitConfirm)) return;
+    const controller = new AbortController();
+    watch.current = controller;
     setBusy("submit");
     setError(null);
     editorRef.current?.updateOptions({ readOnly: true });
+    let received = false;
     try {
+      if (ioDirty && !(await saveIoDescriptions())) return;
       await flushOrExplain(rec); // F9: submit has no flush guard on the server
       const snap = await P.createSnapshot(session.id, "SUBMIT", session.language, content);
       const created = await P.submit(session.id, snap.id);
       setClosed(true);
-      await rec.finish();
+      received = true;
       setSubmission(created);
-      setSubmission(await P.poll(() => P.getSubmission(created.id), (s) => P.isFinished(s.status), 2000, 120_000));
+      await Promise.all([rec.finish().catch(setError), P.poll(() => P.getSubmission(created.id), setSubmission, controller.signal)]);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setError(err);
-      if (!rec.stopped) editorRef.current?.updateOptions({ readOnly: false });
+      if (!received) editorRef.current?.updateOptions({ readOnly: false });
     } finally {
       setBusy(null);
     }
@@ -275,68 +368,76 @@ export function Workspace({ session, userId, initialContent, onClosed }: Props) 
     }
   };
 
-  if (otherTab) return <Alert color="yellow">{t.problem.otherTab}</Alert>;
+  if (otherTab) return <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">{t.problem.otherTab}</div>;
 
   const phase = status?.phase ?? "idle";
   return (
-    <Stack gap="lg">
-      <Paper className="surface-card" p="sm"><Group justify="space-between">
-        <Badge
-          variant="light"
-          color={phase === "idle" ? "green" : phase === "sending" ? "blue" : phase === "retrying" ? "yellow" : "red"}
+    <div className="space-y-6">
+      <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+        <span
+          className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700"
           data-testid="trace-status"
           data-phase={phase}
           data-pending={status?.pending ?? 0}
         >
-          {t.trace[phase]}
+          {status ? t.trace[phase] : "Đang kết nối"}
           {status && status.pending > 0 ? ` · ${t.trace.pending(status.pending)}` : ""}
-        </Badge>
+        </span>
         {!closed && (
-          <Group gap="xs">
-            <Button onClick={() => void doRun()} loading={busy === "run"} disabled={!recorder || busy !== null}>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => void doRun()} disabled={!recorder || busy !== null || savingIo || !ioReady}>
               {t.problem.run}
             </Button>
-            <Button color="green" onClick={() => void doSubmit()} loading={busy === "submit"} disabled={!recorder || busy !== null}>
+            <Button onClick={() => void doSubmit()} disabled={!recorder || busy !== null || savingIo || !ioReady}>
               {t.problem.submit}
             </Button>
-            <Button variant="default" onClick={() => void doEnd()} loading={busy === "end"} disabled={!recorder || busy !== null}>
+            <Button variant="outline" onClick={() => void doEnd()} disabled={!recorder || busy !== null}>
               {t.problem.end}
             </Button>
-          </Group>
+          </div>
         )}
-      </Group></Paper>
-      {status?.error && (phase === "failed" || phase === "closed" || phase === "auth") && <ErrorAlert error={status.error} />}
-      <Paper className="surface-card" data-testid="editor" style={{ overflow: "hidden" }}>
-        <Editor
+      </CardContent></Card>
+      {!error && status?.error && (phase === "failed" || phase === "closed" || phase === "auth") && <ErrorAlert error={status.error} />}
+      {recovered && <p className="text-sm text-amber-800">Đã khôi phục mã từ máy chủ. Những chỉnh sửa chưa gửi lên máy chủ trên thiết bị cũ có thể chưa có ở đây.</p>}
+      {!closed && <Card><CardContent className="space-y-4 pt-6" data-testid="io-description-panel">
+        <div><h3 className="font-semibold">Mô tả đầu vào và đầu ra</h3><p className="mt-1 text-sm text-slate-500">Ghi lại cách bạn hiểu dữ liệu của bài. Nội dung này không được chấm đúng sai.</p></div>
+        <label className="block space-y-2"><span className="text-sm font-semibold">Đầu vào{requireIoExplanation && <span className="text-red-600"> *</span>}</span><textarea aria-label="Mô tả đầu vào" maxLength={10_000} rows={3} className="min-h-24 w-full rounded-xl border border-input bg-white p-3 text-sm" value={inputDescription} onChange={(event) => setInputDescription(event.currentTarget.value)} /></label>
+        <label className="block space-y-2"><span className="text-sm font-semibold">Đầu ra{requireIoExplanation && <span className="text-red-600"> *</span>}</span><textarea aria-label="Mô tả đầu ra" maxLength={10_000} rows={3} className="min-h-24 w-full rounded-xl border border-input bg-white p-3 text-sm" value={outputDescription} onChange={(event) => setOutputDescription(event.currentTarget.value)} /></label>
+        <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">{ioDirty ? "Có thay đổi chưa ghi nhận." : ioReady ? "Đã ghi nhận." : "Hãy điền cả hai phần để mở vùng viết code."}</p><Button type="button" variant={ioReady ? "outline" : "default"} onClick={() => void saveIoDescriptions()} disabled={!recorder || savingIo || !ioDirty || ioMissingRequired}>{savingIo ? "Đang ghi nhận…" : ioReady ? "Lưu thay đổi" : "Ghi nhận và mở vùng viết code"}</Button></div>
+      </CardContent></Card>}
+      {ioReady ? <Card className="gap-0 overflow-hidden" data-testid="editor">
+        {recorder ? <Editor
           height="420px"
           language={MONACO_LANGUAGE[session.language] ?? "plaintext"}
           defaultValue={initialContent}
           onMount={onMount}
-          loading={<Loader />}
+          loading={<LoaderCircle className="animate-spin text-blue-600" />}
           options={{ minimap: { enabled: false }, readOnly: !recorder || closed, fontSize: 14, scrollBeyondLastLine: false, automaticLayout: true }}
-        />
-      </Paper>
+        /> : <LoaderCircle className="animate-spin text-blue-600" role="status" aria-label="Đang mở trình soạn thảo" />}
+      </Card> : <Card role="status" data-testid="editor-locked"><CardContent className="py-8 text-center"><h3 className="font-semibold">Vùng viết code đang khóa</h3><p className="mt-1 text-sm text-slate-500">Điền và ghi nhận mô tả đầu vào, đầu ra để tiếp tục.</p></CardContent></Card>}
       <ErrorAlert error={error} />
-      {!closed && <Paper className="surface-card" p="md"><Textarea label={t.problem.stdin} description="Dữ liệu chỉ dùng cho lần chạy thử, không ảnh hưởng khi nộp bài." value={stdin} onChange={(e) => setStdin(e.currentTarget.value)} autosize minRows={2} styles={{ input: { fontFamily: "monospace" } }} /></Paper>}
+      {!closed && <Card><CardContent className="space-y-2 pt-6"><label htmlFor="workspace-stdin" className="text-sm font-semibold">{t.problem.stdin}</label><p className="text-sm text-slate-500">Dữ liệu chỉ dùng cho lần chạy thử, không ảnh hưởng khi nộp bài.</p><textarea id="workspace-stdin" className="min-h-20 w-full rounded-xl border border-input bg-white p-3 font-mono text-sm" value={stdin} onChange={(e) => setStdin(e.currentTarget.value)} rows={2} /></CardContent></Card>}
       {run && (
-        <Paper className="surface-card" p="lg">
-          <Title order={5} mb="xs">
+        <Card><CardContent className="space-y-3 pt-6">
+          <h3 className="font-semibold">
             {t.problem.runResult}
-          </Title>
-          {P.isFinished(run.status) ? <RunOutput run={run} /> : <Text>{t.problem.running}</Text>}
-        </Paper>
+          </h3>
+          {P.isFinished(run.status) ? <RunOutput run={run} /> : <p>{run.status === "PENDING" ? "Đang chờ đến lượt chạy…" : t.problem.running}</p>}
+        </CardContent></Card>
       )}
       {submission && (
-        <Paper className="surface-card" p="lg">
-          <Title order={5} mb="xs">
+        <Card><CardContent className="space-y-3 pt-6">
+          <p className="text-sm">Đã nhận bài nộp.</p>
+          <h3 className="font-semibold">
             {t.problem.submitResult}
-          </Title>
-          {P.isFinished(submission.status) ? <SubmissionResult submission={submission} /> : <Text>{t.problem.judging}</Text>}
-          <Button mt="sm" variant="light" onClick={onClosed}>
+          </h3>
+          {P.isFinished(submission.status) ? <SubmissionResult submission={submission} /> : <p>{submission.status === "PENDING" ? "Đang chờ đến lượt chấm…" : t.problem.judging}</p>}
+          <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to={`/student/progress/submissions/${submission.id}`}>Xem bài nộp</Link></Button>
+          <Button variant="outline" onClick={onClosed}>
             {t.problem.newAttempt}
-          </Button>
-        </Paper>
+          </Button></div>
+        </CardContent></Card>
       )}
-    </Stack>
+    </div>
   );
 }

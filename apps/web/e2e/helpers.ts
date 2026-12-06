@@ -130,6 +130,7 @@ export async function uiLogin(page: Page, username: string, password: string) {
 
 export async function typeInEditor(page: Page, text: string) {
   await page.locator(".monaco-editor .view-lines").click();
+  await expect(page.locator(".monaco-editor textarea.inputarea")).toBeFocused();
   await page.keyboard.type(text, { delay: 15 });
 }
 

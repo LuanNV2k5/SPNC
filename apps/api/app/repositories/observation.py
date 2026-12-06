@@ -3,8 +3,8 @@ import uuid
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
-from sqlalchemy import and_, desc, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, case, cast, desc, exists, func, literal, select, String, union_all
+from sqlalchemy.orm import Session, aliased
 
 from app.models.class_org import ClassMembership
 from app.models.exam import Exam, ExamAssignment, ExamParticipation
@@ -21,6 +21,7 @@ from app.services.observation_auth import session_visible_in_class_clause
 MEANINGFUL_EVENT_TYPES = (
     TraceEventType.EDITOR_CHANGED.value,
     TraceEventType.RUN_REQUESTED.value,
+    TraceEventType.RUN_CLICKED.value,
     TraceEventType.SUBMISSION_CREATED.value,
 )
 
@@ -67,13 +68,70 @@ def visible_sessions_for_student(
     return list(items), total
 
 
+def student_timeline(db: Session, class_id: uuid.UUID, teacher_id: uuid.UUID, student_id: uuid.UUID, skip: int, limit: int):
+    problem = aliased(Problem)
+    base = (select(TraceEvent.id.label("sort_id"), TraceEvent.session_id, problem.title.label("problem_title"), TraceEvent.event_type,
+                   TraceEvent.server_timestamp, TraceEvent.payload["verdict"].astext.label("verdict"))
+            .join(CodingSession, CodingSession.id == TraceEvent.session_id)
+            .join(problem, problem.id == CodingSession.problem_id)
+            .where(CodingSession.student_id == student_id, session_visible_in_class_clause(class_id, teacher_id)))
+    recorded = aliased(TraceEvent)
+    has_result_event = exists(select(recorded.id).where(
+        recorded.session_id == Run.session_id,
+        recorded.event_type == "RUN_COMPLETED",
+        recorded.payload["run_id"].astext == cast(Run.id, String),
+    ))
+    fallback = (select(Run.id.label("sort_id"), Run.session_id, problem.title.label("problem_title"),
+                       literal("RUN_RESULT_SERVER").label("event_type"), Run.updated_at.label("server_timestamp"),
+                       case((Run.status == "FAILED_INTERNAL", literal("INTERNAL_ERROR")), else_=Run.verdict).label("verdict"))
+                .join(CodingSession, CodingSession.id == Run.session_id)
+                .join(problem, problem.id == CodingSession.problem_id)
+                .where(CodingSession.student_id == student_id, session_visible_in_class_clause(class_id, teacher_id),
+                       Run.status.in_(("COMPLETED", "FAILED_INTERNAL")), ~has_result_event))
+    combined = union_all(base, fallback).subquery()
+    total = db.scalar(select(func.count()).select_from(combined)) or 0
+    rows = db.execute(select(combined).order_by(desc(combined.c.server_timestamp), desc(combined.c.sort_id)).offset(skip).limit(limit)).all()
+    return [dict(row._mapping) for row in rows], total
+
+
 def session_details(db: Session, session_ids: List[uuid.UUID]) -> Dict[uuid.UUID, dict]:
     """Batch-loads the derived fields of REQ-OBS-002 for the given sessions."""
     if not session_ids:
         return {}
     details = {sid: {"problem_title": "", "exam_id": None, "exam_title": None,
                      "latest_meaningful_event_at": None, "latest_submission_verdict": None,
-                     "signal_count": 0} for sid in session_ids}
+                     "signal_count": 0, "opened_client_at": None, "first_click_client_at": None, "opened_clock": None, "click_clock": None,
+                     "consecutive_run_failures": 0, "has_run": False} for sid in session_ids}
+
+    for sid, event_type, timestamp, payload in db.execute(
+        select(TraceEvent.session_id, TraceEvent.event_type, TraceEvent.client_timestamp, TraceEvent.payload)
+        .where(TraceEvent.session_id.in_(session_ids), TraceEvent.event_type.in_(("PROBLEM_OPENED", "RUN_CLICKED")))
+        .order_by(TraceEvent.session_id, TraceEvent.sequence_number)
+    ):
+        key = "opened_client_at" if event_type == "PROBLEM_OPENED" else "first_click_client_at"
+        if details[sid][key] is None:
+            details[sid][key] = timestamp
+            details[sid]["opened_clock" if event_type == "PROBLEM_OPENED" else "click_clock"] = (payload or {}).get("clock_id")
+
+    # Run creation is recorded on the server even when trace delivery is delayed.
+    # An unfinished or internal-error run leaves the current streak unknown.
+    runs = db.execute(select(Run.session_id, Run.created_at, Run.status, Run.verdict)
+                      .where(Run.session_id.in_(session_ids))
+                      .order_by(Run.session_id, desc(Run.created_at), desc(Run.id))).all()
+    streak_closed = set()
+    for sid, _created_at, status, verdict in runs:
+        details[sid]["has_run"] = True
+        if sid in streak_closed:
+            continue
+        status = getattr(status, "value", status)
+        verdict = getattr(verdict, "value", verdict)
+        if status != "COMPLETED" or verdict is None or verdict == "INTERNAL_ERROR":
+            details[sid]["consecutive_run_failures"] = None
+            streak_closed.add(sid)
+        elif verdict == "ACCEPTED":
+            streak_closed.add(sid)
+        else:
+            details[sid]["consecutive_run_failures"] += 1
 
     for sid, title in db.execute(
         select(CodingSession.id, Problem.title)

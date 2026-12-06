@@ -134,6 +134,13 @@ def list_class_members(db: Session, owner: User, class_id: uuid.UUID, skip: int,
     cls = get_class(db, owner, class_id)
     return repo.get_memberships_by_class(db, class_id, skip=skip, limit=limit)
 
+def get_class_member(db: Session, owner: User, class_id: uuid.UUID, student_id: uuid.UUID):
+    get_class(db, owner, class_id)
+    member = repo.get_membership(db, class_id, student_id)
+    if not member or not member.is_active:
+        raise HTTPException(status_code=404, detail=_error("MEMBER_NOT_FOUND", "Membership not found"))
+    return member
+
 def remove_student(db: Session, owner: User, class_id: uuid.UUID, student_id: uuid.UUID):
     cls = get_class(db, owner, class_id)
     m = repo.get_membership(db, class_id, student_id)
@@ -216,9 +223,10 @@ def delete_problem(db: Session, owner: User, problem_id: uuid.UUID):
     return repo.update_problem(db, p, deleted_at=_now_utc())
 
 def list_problems(db: Session, owner: User, skip: int, limit: int,
-                  difficulty: Optional[str] = None, language: Optional[str] = None, visibility: Optional[str] = None):
+                  difficulty: Optional[str] = None, language: Optional[str] = None,
+                  visibility: Optional[str] = None, search: Optional[str] = None):
     return repo.get_problems_by_owner(db, owner.id, skip=skip, limit=limit,
-                                      difficulty=difficulty, language=language, visibility=visibility)
+                                      difficulty=difficulty, language=language, visibility=visibility, search=search)
 
 def list_practice_problems(db: Session, student: User, skip: int, limit: int,
                            difficulty: Optional[str] = None, language: Optional[str] = None):
@@ -469,7 +477,8 @@ def list_student_exam_problems(db: Session, student: User, exam_id: uuid.UUID):
         result.append({
             "id": problem.id, "title": problem.title, "description": problem.description,
             "constraints": problem.constraints, "input_format": problem.input_format,
-            "output_format": problem.output_format, "supported_languages": problem.supported_languages,
+            "output_format": problem.output_format, "require_io_explanation": problem.require_io_explanation,
+            "supported_languages": problem.supported_languages,
             "time_limit_ms": problem.time_limit_ms, "memory_limit_mb": problem.memory_limit_mb,
             "order_index": exam_problem.order_index, "max_score": exam_problem.max_score,
             "samples": [{"order_index": sample.order_index, "input_data": sample.input_data,

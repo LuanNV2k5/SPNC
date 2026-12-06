@@ -1,9 +1,11 @@
-import { Button, Group, Paper, Select, Stack, Text, Textarea, Title } from "@mantine/core";
+import { Button } from "../../components/ui/button";
+import { Card, CardContent } from "../../components/ui/card";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { tt } from "../../i18n/vi";
 import { ErrorAlert } from "../../ui/ErrorAlert";
 import { createAnnotation, deleteAnnotation, keys, listAnnotations, updateAnnotation, type Annotation, type Signal } from "./teacherApi";
+import { ListPager } from "./ListPager";
 
 function Item({ a, onChanged }: { a: Annotation; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
@@ -11,50 +13,51 @@ function Item({ a, onChanged }: { a: Annotation; onChanged: () => void }) {
   const save = useMutation({ mutationFn: () => updateAnnotation(a.id, text), onSuccess: () => (setEditing(false), onChanged()) });
   const del = useMutation({ mutationFn: () => deleteAnnotation(a.id), onSuccess: onChanged });
   return (
-    <Paper withBorder p="md" data-testid="annotation" bg="gray.0">
+    <Card data-testid="annotation" className="gap-0 bg-slate-50"><CardContent className="space-y-3 pt-6">
       {editing ? (
-        <Stack gap={4}>
-          <Textarea value={text} onChange={(e) => setText(e.currentTarget.value)} autosize minRows={2} maxLength={5000} />
-          <Group gap={4}>
-            <Button size="compact-xs" onClick={() => save.mutate()} loading={save.isPending}>
+        <div className="space-y-2">
+          <textarea aria-label="Nội dung ghi chú" className="min-h-20 w-full rounded-xl border border-input bg-white p-3 text-sm" value={text} onChange={(e) => setText(e.currentTarget.value)} rows={2} maxLength={5000} />
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
               {tt.annotations.save}
             </Button>
-            <Button size="compact-xs" variant="default" onClick={() => setEditing(false)}>
+            <Button size="sm" variant="outline" aria-label="Hủy chỉnh sửa" onClick={() => setEditing(false)}>
               ✕
             </Button>
-          </Group>
-        </Stack>
+          </div>
+        </div>
       ) : (
-        <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+        <p className="whitespace-pre-wrap text-sm">
           {a.content}
-        </Text>
+        </p>
       )}
-      <Group justify="space-between" mt={4}>
-        <Text size="xs" c="dimmed">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">
           {new Date(a.updated_at).toLocaleString("vi-VN")}
           {a.signal_id ? ` · ${tt.annotations.forSignal}` : ""}
-        </Text>
+        </p>
         {!editing && (
-          <Group gap={4}>
-            <Button size="compact-xs" variant="subtle" onClick={() => setEditing(true)}>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
               {tt.annotations.edit}
             </Button>
-            <Button size="compact-xs" variant="subtle" color="red" onClick={() => window.confirm(tt.annotations.deleteConfirm) && del.mutate()}>
+            <Button size="sm" variant="ghost" disabled={del.isPending} onClick={() => window.confirm(tt.annotations.deleteConfirm) && del.mutate()}>
               {tt.annotations.delete}
             </Button>
-          </Group>
+          </div>
         )}
-      </Group>
+      </div>
       <ErrorAlert error={save.error ?? del.error} />
-    </Paper>
+    </CardContent></Card>
   );
 }
 
 /** The teacher's own notes for a student, optionally for one session (docs/47 D8). */
 export function Annotations({ studentId, sessionId, signals = [] }: { studentId: string; sessionId?: string; signals?: Signal[] }) {
   const qc = useQueryClient();
-  const key = [...keys.annotations(studentId), sessionId ?? "all"];
-  const list = useQuery({ queryKey: key, queryFn: () => listAnnotations(studentId, sessionId) });
+  const [page, setPage] = useState(1);
+  const key = [...keys.annotations(studentId), sessionId ?? "all", page];
+  const list = useQuery({ queryKey: key, queryFn: () => listAnnotations(studentId, sessionId, page) });
   const [text, setText] = useState("");
   const [signalId, setSignalId] = useState<string | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: keys.annotations(studentId) });
@@ -63,37 +66,32 @@ export function Annotations({ studentId, sessionId, signals = [] }: { studentId:
     onSuccess: () => {
       setText("");
       setSignalId(null);
+      setPage(1);
       refresh();
     },
   });
 
   return (
-    <Stack gap="xs">
-      <Title order={5}>{tt.annotations.title}</Title>
+    <div className="space-y-3">
+      <h3 className="font-semibold">{tt.annotations.title}</h3>
       {sessionId && (
-        <Stack gap={4}>
-          <Textarea placeholder={tt.annotations.placeholder} value={text} onChange={(e) => setText(e.currentTarget.value)} autosize minRows={2} maxLength={5000} name="annotation" />
-          <Group gap="xs">
+        <div className="space-y-2">
+          <textarea aria-label={tt.annotations.placeholder} className="min-h-20 w-full rounded-xl border border-input bg-white p-3 text-sm" placeholder={tt.annotations.placeholder} value={text} onChange={(e) => setText(e.currentTarget.value)} rows={2} maxLength={5000} name="annotation" />
+          <div className="flex flex-wrap items-center gap-2">
             {signals.length > 0 && (
-              <Select
-                size="xs"
-                clearable
-                placeholder={tt.annotations.forSignal}
-                value={signalId}
-                onChange={setSignalId}
-                data={signals.map((s) => ({ value: s.id, label: `${tt.signalType[s.signal_type] ?? s.signal_type} · ${new Date(s.detected_at).toLocaleTimeString("vi-VN")}` }))}
-              />
+              <select aria-label={tt.annotations.forSignal} className="h-9 rounded-lg border border-input bg-white px-3 text-sm" value={signalId ?? ""} onChange={(event) => setSignalId(event.currentTarget.value || null)}><option value="">{tt.annotations.forSignal}</option>{signals.map((s) => <option key={s.id} value={s.id}>{tt.signalType[s.signal_type] ?? s.signal_type} · {new Date(s.detected_at).toLocaleTimeString("vi-VN")}</option>)}</select>
             )}
-            <Button size="xs" onClick={() => add.mutate()} disabled={!text.trim()} loading={add.isPending}>
+            <Button size="sm" onClick={() => add.mutate()} disabled={!text.trim() || add.isPending}>
               {tt.annotations.add}
             </Button>
-          </Group>
+          </div>
           <ErrorAlert error={add.error} />
-        </Stack>
+        </div>
       )}
       <ErrorAlert error={list.error} />
-      {list.data && list.data.items.length === 0 && <Text c="dimmed" size="sm">{tt.annotations.empty}</Text>}
+      {list.data && list.data.items.length === 0 && <p className="text-sm text-slate-500">{tt.annotations.empty}</p>}
       {list.data?.items.map((a) => <Item key={a.id} a={a} onChanged={refresh} />)}
-    </Stack>
+      {list.data && <ListPager total={list.data.total} page={page} onChange={setPage} />}
+    </div>
   );
 }

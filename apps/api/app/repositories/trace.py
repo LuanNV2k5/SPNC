@@ -184,6 +184,10 @@ def get_latest_snapshot(db: Session, session_id: uuid.UUID) -> Optional[CodeSnap
     )
     return db.scalar(stmt)
 
+def get_session_events(db: Session, session_id: uuid.UUID) -> List[TraceEvent]:
+    return list(db.scalars(select(TraceEvent).where(TraceEvent.session_id == session_id)
+                           .order_by(TraceEvent.sequence_number.asc())).all())
+
 def append_server_event(db: Session, event: TraceEvent) -> TraceEvent:
     db.add(event)
     db.flush()

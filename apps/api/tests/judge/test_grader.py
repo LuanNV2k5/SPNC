@@ -16,6 +16,10 @@ def _case(order, expected, weight=10, hidden=True, input_data=""):
 
 
 class FakeAdapter:
+    def prepare(self, source_code, memory_limit_mb, time_limit_ms):
+        from contextlib import nullcontext
+        return nullcontext(lambda data: self.execute(source_code, data, memory_limit_mb))
+
     """Returns scripted results keyed by input_data; records calls."""
     def __init__(self, results):
         self.results = results
@@ -105,10 +109,10 @@ def test_internal_error_marks_submission_failed_without_score():
 
 
 # --- D12 limits ---------------------------------------------------------------
-def test_time_limit_applies_after_startup_allowance():
+def test_time_limit_applies_at_problem_boundary():
     limit = 1000
-    slow = limit + settings.JUDGE_STARTUP_ALLOWANCE_MS + 1
-    fast = limit + settings.JUDGE_STARTUP_ALLOWANCE_MS
+    slow = limit + 1
+    fast = limit
     cases = [_case(1, "ok", input_data="slow"), _case(2, "ok", input_data="fast")]
     out = grade(FakeAdapter({"slow": _ok("ok", slow), "fast": _ok("ok", fast)}), "src", cases, 100, limit, None)
     assert [t["verdict"] for t in out["judge_result"]["testcases"]] == ["TIME_LIMIT_EXCEEDED", "ACCEPTED"]

@@ -6,10 +6,15 @@ from app.db.session import SessionLocal
 from app.core import metrics
 from app.core.config import settings
 from app.core.logging import configure_logging
+from sqlalchemy import select
+from app.models.problem import Problem
+from app.models.session import CodingSession
 from app.models.run_submit import RunStatus
 from app.models.trace import CodeSnapshot
 from app.repositories.run import run_repository
 from app.services.judge.adapters import ADAPTERS
+from app.services.judge.grader import effective_limits
+from app.services.queue import RUN_QUEUE, SUBMIT_QUEUE
 from app.services.storage import StorageUnavailable, storage_adapter
 from app.services.submission import judge_submission
 import redis
@@ -48,7 +53,7 @@ def process_run(db, run_id: uuid.UUID):
         _write(
             db, run_id, execution_generation,
             status=RunStatus.FAILED_INTERNAL, verdict="INTERNAL_ERROR",
-            time_ms=0, memory_kb=0,
+            time_ms=0, memory_kb=None,
             testcase_results={"stderr": "Snapshot not found"}
         )
         return
@@ -58,7 +63,7 @@ def process_run(db, run_id: uuid.UUID):
         _write(
             db, run_id, execution_generation,
             status=RunStatus.FAILED_INTERNAL, verdict="INTERNAL_ERROR",
-            time_ms=0, memory_kb=0,
+            time_ms=0, memory_kb=None,
             testcase_results={"stderr": f"Unsupported language: {snapshot.language}"}
         )
         return
@@ -75,7 +80,7 @@ def process_run(db, run_id: uuid.UUID):
         _write(
             db, run_id, execution_generation,
             status=RunStatus.FAILED_INTERNAL, verdict="INTERNAL_ERROR",
-            time_ms=0, memory_kb=0,
+            time_ms=0, memory_kb=None,
             testcase_results={"stderr": "Snapshot content unavailable"}
         )
         return
@@ -85,7 +90,12 @@ def process_run(db, run_id: uuid.UUID):
     # 3. Execute Sandbox
     try:
         with metrics.JUDGE_DURATION.labels(kind="run").time():
-            result_dict = adapter.execute(source_code, input_data)
+            time_ms, memory_mb = db.execute(
+                select(Problem.time_limit_ms, Problem.memory_limit_mb)
+                .join(CodingSession, CodingSession.problem_id == Problem.id)
+                .where(CodingSession.id == run.session_id)
+            ).one()
+            result_dict = adapter.execute(source_code, input_data, **effective_limits(time_ms, memory_mb))
 
         # Update testcase_results preserving existing input
         tc_res = run.testcase_results or {}
@@ -99,7 +109,7 @@ def process_run(db, run_id: uuid.UUID):
         # 4. Save result via CAS
         _write(
             db, run_id, execution_generation,
-            status=RunStatus.COMPLETED,
+            status=RunStatus.FAILED_INTERNAL if result_dict["verdict"] == "INTERNAL_ERROR" else RunStatus.COMPLETED,
             verdict=result_dict["verdict"],
             time_ms=result_dict["time_ms"],
             memory_kb=result_dict["memory_kb"],
@@ -111,7 +121,7 @@ def process_run(db, run_id: uuid.UUID):
         _write(
             db, run_id, execution_generation,
             status=RunStatus.FAILED_INTERNAL, verdict="INTERNAL_ERROR",
-            time_ms=0, memory_kb=0,
+            time_ms=0, memory_kb=None,
             testcase_results={"stderr": str(e)}
         )
 
@@ -141,12 +151,15 @@ def process_queue():
         return
 
     logger.info("Worker started, waiting for jobs...")
+    preferred = SUBMIT_QUEUE
     while True:
         try:
             # Blocking pop from the queue
-            item = r.brpop("judge_queue", timeout=5)
+            other = RUN_QUEUE if preferred == SUBMIT_QUEUE else SUBMIT_QUEUE
+            item = r.brpop([preferred, other], timeout=5)
             if item:
                 queue_name, message_data = item
+                preferred = RUN_QUEUE if queue_name == SUBMIT_QUEUE else SUBMIT_QUEUE
                 handle_message(json.loads(message_data))
             # Every iteration, idle ones too, so last_success doubles as a heartbeat (docs/43 §3.3)
             metrics.record_cycle("worker", ok=True)
