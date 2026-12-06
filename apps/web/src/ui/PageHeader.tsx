@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 
 export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: string; title: ReactNode; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-5">
-      <div>
-        {eyebrow && <p className="mb-2 text-xs font-bold uppercase tracking-widest text-blue-600">{eyebrow}</p>}
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h2>
-        {description && <p className="mt-2 text-base text-slate-500">{description}</p>}
+    <header className="spnc-page-header">
+      <div className="spnc-page-heading">
+        {eyebrow && <p className="spnc-page-eyebrow">{eyebrow}</p>}
+        <h2 className="spnc-page-title">{title}</h2>
+        {description && <p className="spnc-page-description">{description}</p>}
       </div>
-      {action}
-    </div>
+      {action && <div className="spnc-page-action">{action}</div>}
+    </header>
   );
 }

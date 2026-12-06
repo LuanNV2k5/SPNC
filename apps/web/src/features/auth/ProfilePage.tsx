@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, call } from "../../api/client";
 import { ErrorAlert } from "../../ui/ErrorAlert";
+import { PageHeader } from "../../ui/PageHeader";
 import { useAuth } from "./AuthContext";
 
 async function prepareAvatar(file: File): Promise<string> {
@@ -56,7 +57,9 @@ export function ProfilePage() {
     } catch (err) { setError(err); }
     finally { setBusy(false); }
   };
-  return <Card className="max-w-[600px]">
+  return <div className="space-y-6">
+    <PageHeader eyebrow="Tài khoản của tôi" title="Hồ sơ cá nhân" description="Cập nhật thông tin hiển thị và ảnh đại diện của bạn." />
+    <Card className="max-w-[680px]">
     <CardHeader><CardTitle>Hồ sơ cá nhân</CardTitle></CardHeader>
     <CardContent><form onSubmit={(event) => void submit(event)} className="space-y-5">
       <div className="flex items-center gap-4"><span className="grid size-20 overflow-hidden rounded-full bg-blue-100 text-2xl font-bold text-blue-700 place-items-center">{avatar ? <img src={avatar} alt="" className="size-full object-cover" /> : name.trim().charAt(0).toUpperCase()}</span><span className="text-sm text-slate-500">{user?.username}</span></div>
@@ -67,5 +70,6 @@ export function ProfilePage() {
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={!name.trim() || busy || imageBusy}>Lưu hồ sơ</Button><Button asChild variant="outline"><Link to="/change-password">Đổi mật khẩu</Link></Button></div>
     </form></CardContent>
-  </Card>;
+    </Card>
+  </div>;
 }

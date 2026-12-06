@@ -8,6 +8,7 @@ import { Card, CardContent } from "../../components/ui/card";
 import { t, tt } from "../../i18n/vi";
 import { Replay, type ReplayEvent, type SnapshotPoint, type Verification } from "../../trace";
 import { ErrorAlert } from "../../ui/ErrorAlert";
+import { PageHeader } from "../../ui/PageHeader";
 import { Annotations } from "./Annotations";
 import { LiveBadge } from "./LiveBadge";
 import { useLive } from "./LiveProvider";
@@ -141,28 +142,12 @@ export function SessionPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-600">Phát lại phiên làm bài</p>
-          <h2 className="mt-1 text-2xl font-bold">{s.problem_title}</h2>
-          <p className="text-sm text-slate-500">
-            {tt.context[s.context] ?? s.context} · {tt.student.opened} {fmt(s.opened_at)} · {tt.session.firstCode} {fmt(s.first_code_at)} · {tt.student.ended}{" "}
-            {fmt(s.ended_at)}
-            {s.working_time_seconds != null ? ` · ${tt.session.workingTime} ${Math.round(s.working_time_seconds / 60)} phút` : ""}
-            {s.final_loc != null ? ` · ${tt.session.finalLoc} ${s.final_loc}` : ""}
-          </p>
-          <p className="mt-2 text-sm text-slate-600">Chạy thử đầu tiên: {s.first_run_delay_seconds == null ? firstRunUnavailable[s.first_run_delay_reason ?? ""] ?? "Chưa có dữ liệu đo tin cậy" : `${Math.round(s.first_run_delay_seconds)} giây sau khi mở đề`} · Lỗi chạy liên tiếp: {s.consecutive_run_failures == null ? "Chưa xác định" : s.consecutive_run_failures}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-            {tt.sessionStatus[s.status] ?? s.status}
-          </span>
-          <LiveBadge />
-          <Button asChild variant="ghost" size="sm"><Link to={`/teacher/classes/${classId}/students/${studentId}`}>
-            {tt.session.back}
-          </Link></Button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Phát lại phiên làm bài"
+        title={s.problem_title}
+        description={`${tt.context[s.context] ?? s.context} · ${tt.student.opened} ${fmt(s.opened_at)} · ${tt.session.firstCode} ${fmt(s.first_code_at)} · ${tt.student.ended} ${fmt(s.ended_at)}${s.working_time_seconds != null ? ` · ${tt.session.workingTime} ${Math.round(s.working_time_seconds / 60)} phút` : ""}${s.final_loc != null ? ` · ${tt.session.finalLoc} ${s.final_loc}` : ""} · Chạy thử đầu tiên: ${s.first_run_delay_seconds == null ? firstRunUnavailable[s.first_run_delay_reason ?? ""] ?? "Chưa có dữ liệu đo tin cậy" : `${Math.round(s.first_run_delay_seconds)} giây sau khi mở đề`} · Lỗi chạy liên tiếp: ${s.consecutive_run_failures == null ? "Chưa xác định" : s.consecutive_run_failures}`}
+        action={<div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{tt.sessionStatus[s.status] ?? s.status}</span><LiveBadge /><Button asChild variant="outline" size="sm"><Link to={`/teacher/classes/${classId}/students/${studentId}`}>{tt.session.back}</Link></Button></div>}
+      />
       {s.trace_purged_at && <div role="status" className="rounded-xl bg-slate-100 p-4">{tt.session.purged}</div>}
       {replay.gapAfter !== null && <div role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900">{tt.session.gap(replay.gapAfter)}</div>}
       <ErrorAlert error={checkError} />

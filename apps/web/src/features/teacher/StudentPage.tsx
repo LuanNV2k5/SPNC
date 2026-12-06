@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { t, tt } from "../../i18n/vi";
 import { ErrorAlert } from "../../ui/ErrorAlert";
+import { PageHeader } from "../../ui/PageHeader";
 import { Annotations } from "./Annotations";
 import { LiveBadge } from "./LiveBadge";
 import { useLive } from "./LiveProvider";
@@ -37,7 +38,8 @@ export function StudentPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-blue-600">Hồ sơ học tập</p><h2 className="mt-1 text-2xl font-bold">{member.data?.full_name ?? studentId}</h2><p className="mt-1 text-slate-500">{member.data?.username} · Các phiên làm bài và tín hiệu hỗ trợ</p><ErrorAlert error={member.error} /></div><LiveBadge /></div>
+      <PageHeader eyebrow="Hồ sơ học tập" title={member.data?.full_name ?? studentId} description={`${member.data?.username ? `@${member.data.username} · ` : ""}Các phiên làm bài, tiến độ và tín hiệu hỗ trợ.`} action={<LiveBadge />} />
+      <ErrorAlert error={member.error} />
       <Card><CardContent className="pt-6"><div className="flex flex-wrap justify-between gap-3"><div><p className="text-sm text-slate-500">Điểm luyện tập tích lũy</p><p className="text-3xl font-bold">{points.data?.total ?? (points.isPending ? "…" : "—")}</p></div><p className="text-sm text-slate-500">{points.data?.transactions.length ?? 0} lần ghi nhận</p></div><ErrorAlert error={points.error} /></CardContent></Card>
       <Card><CardHeader><CardTitle>Dòng thời gian học sinh</CardTitle><p className="text-sm text-slate-500">Sự kiện từ các phiên được phép xem trong lớp, mới nhất trước.</p></CardHeader><CardContent className="space-y-3"><ErrorAlert error={timeline.error} />{timeline.isPending && <p role="status">Đang tải dòng thời gian…</p>}{timeline.data?.items.length === 0 && <p className="text-slate-500">Chưa có sự kiện.</p>}{timeline.data?.items.map((event, index) => <div key={`${event.session_id}-${event.server_timestamp}-${index}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2"><div><p className="font-semibold">{tt.eventType[event.event_type] ?? event.event_type} · {event.problem_title}{event.verdict ? ` · ${t.verdicts[event.verdict] ?? event.verdict}` : ""}</p><p className="text-sm text-slate-500">{fmt(event.server_timestamp)}</p></div><Button asChild size="sm" variant="outline"><Link to={`/teacher/classes/${classId}/students/${studentId}/sessions/${event.session_id}`}>Xem phiên</Link></Button></div>)}{timeline.data && <ListPager total={timeline.data.total} page={timelinePage} onChange={setTimelinePage} />}</CardContent></Card>
       <div className="grid items-start gap-6 lg:grid-cols-[7fr_5fr]">

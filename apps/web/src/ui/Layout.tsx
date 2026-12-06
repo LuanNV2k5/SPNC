@@ -17,7 +17,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../features/auth/AuthContext";
 import { StudentHomePage } from "../features/practice/StudentHomePage";
@@ -58,6 +58,7 @@ export function AppLayout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const pageShellRef = useRef<HTMLDivElement>(null);
   const links = useMemo(() => getNavigation(user?.role), [user?.role]);
   const currentLabel = links
     .filter((item) => item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to))
@@ -72,6 +73,39 @@ export function AppLayout() {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
+
+  useEffect(() => {
+    const page = pageShellRef.current?.firstElementChild;
+    if (!page || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let cancelled = false;
+    let revertAnimation: (() => void) | undefined;
+
+    void import("gsap").then(({ gsap }) => {
+      if (cancelled || !page.isConnected) return;
+      const context = gsap.context(() => {
+        gsap.fromTo(
+          page,
+          { autoAlpha: 0, y: 6 },
+          {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.22,
+            ease: "power2.out",
+            clearProps: "transform,opacity,visibility",
+          },
+        );
+      }, pageShellRef.current ?? undefined);
+      revertAnimation = () => context.revert();
+    }).catch(() => {
+      // The page stays visible and usable if the optional motion chunk cannot load.
+    });
+
+    return () => {
+      cancelled = true;
+      revertAnimation?.();
+    };
+  }, [location.pathname]);
 
   const doLogout = async () => {
     const n = await pendingTrace();
@@ -137,7 +171,7 @@ export function AppLayout() {
             </div>
           </details>
         </header>
-        <main className="spnc-content"><div className="page-shell"><Outlet /></div></main>
+        <main className="spnc-content"><div className="page-shell" ref={pageShellRef}><Outlet /></div></main>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { Card, CardContent } from "../../components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { tt } from "../../i18n/vi";
 import { ErrorAlert } from "../../ui/ErrorAlert";
+import { PageHeader } from "../../ui/PageHeader";
 import { ProblemForm } from "./ProblemForm";
 import { PublicationsPanel } from "./PublicationsPanel";
 import { TestCasesPanel } from "./TestCasesPanel";
@@ -38,15 +39,14 @@ export function ProblemEditorPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <Button asChild variant="ghost" size="sm" className="mb-4"><Link to="/teacher/problems">{tt.problems.back}</Link></Button>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-3"><h2 className="text-2xl font-bold tracking-tight">{problem ? problem.title : tt.problems.create}</h2>{problem && <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{tt.problems.visibility[problem.visibility as keyof typeof tt.problems.visibility]}</span>}</div>
-            <p className="mt-2 text-slate-500">{problem ? "Hoàn thiện nội dung, bộ kiểm thử và phân phối bài tập từ một nơi." : "Tạo khung đề bài trước; testcase và phát hành sẽ mở sau khi lưu."}</p>
-          </div>
-        {problem && <Button variant="destructive" disabled={remove.isPending} onClick={() => window.confirm(tt.problems.deleteConfirm) && remove.mutate()}>{tt.problems.actions.delete}</Button>}
-        </div>
+      <div className="space-y-3">
+        <Button asChild variant="ghost" size="sm"><Link to="/teacher/problems">{tt.problems.back}</Link></Button>
+        <PageHeader
+          eyebrow={problem ? "Chỉnh sửa đề bài" : "Tạo học liệu mới"}
+          title={problem ? problem.title : tt.problems.create}
+          description={problem ? "Hoàn thiện nội dung, bộ kiểm thử và phạm vi phát hành tại đây." : "Tạo khung đề bài trước; testcase và phát hành sẽ mở sau khi lưu."}
+          action={problem && <div className="flex items-center gap-2"><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{tt.problems.visibility[problem.visibility as keyof typeof tt.problems.visibility]}</span><Button variant="destructive" disabled={remove.isPending} onClick={() => window.confirm(tt.problems.deleteConfirm) && remove.mutate()}>{tt.problems.actions.delete}</Button></div>}
+        />
       </div>
       <ErrorAlert error={save.error ?? remove.error} />
       {problem ? (
