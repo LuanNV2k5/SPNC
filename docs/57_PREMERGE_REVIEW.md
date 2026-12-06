@@ -19,9 +19,11 @@ Purpose: preserve a reversible record before consolidating the active demo work 
 | `.demo-smoke-compose.yml` | Local image override for an isolated smoke stack; Compose syntax validates. | Keep as demo tooling. |
 | `deploy/oci/*`, `docs/55_*`, `docs/56_*` | Draft OCI and personal-PC pilot guidance/configuration. No provider, secrets, tunnel, VM or public deployment is configured. | Keep explicitly as planning-only material; do not treat as a deployed feature or go-live approval. Compose syntax validates. |
 | `D:\SPNC\.demo-phase1.env` | Local demo environment file; may contain credentials or configuration. | Preserve outside Git and do not publish. |
-| `D:\SPNC\.tmp-vitest\` | Generated Node/Vitest compile cache, not source. | Remove after backup. |
-| `phase21b-student-exam-spec/docs/52_STUDENT_EXAM_TAKING_UI.md` | Untracked draft, superseded by the locked Phase 21B spec in the active source history. | Remove after backup; retain its worktree. |
-| `D:\spnc-qa` changes | Uncommitted scratchpad-revision prototype and related trace files on an old QA checkout. V1 explicitly disables scratchpad; the active trace implementation already exists. | Do not merge; record and remove the exact prototype changes after backup; retain the worktree and its committed history. |
+| `D:\SPNC\.tmp-vitest\` | Generated Node/Vitest compile cache, not source. | Backed up and classified. Automatic file-removal review blocked cleanup; left in place. |
+| `phase21b-student-exam-spec/docs/52_STUDENT_EXAM_TAKING_UI.md` | Untracked draft, superseded by the locked Phase 21B spec in the active source history. | Backed up and classified. Automatic file-removal review blocked cleanup; left in place with its worktree. |
+| `D:\spnc-qa` changes | Uncommitted scratchpad-revision prototype and related trace files on an old QA checkout. V1 explicitly disables scratchpad; the active trace implementation already exists. | Backed up and classified; do not merge. Automatic file-removal review blocked cleanup, so the experimental files remain in the retained worktree. |
+
+The attempted cleanup was limited to these exact paths after verifying the backup copies. The automatic review returned “blocked by policy”; no deletion or workaround was performed.
 
 ## Validation at review time
 
