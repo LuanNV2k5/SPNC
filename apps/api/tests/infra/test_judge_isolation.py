@@ -64,6 +64,11 @@ def test_runtime_passed_to_container_creation(monkeypatch):
     assert created["runtime"] == "runsc"
     # Existing limits are untouched
     assert created["network_disabled"] is True and created["user"] == "1000:1000"
+    assert created["read_only"] is True
+    assert created["cap_drop"] == ["ALL"]
+    assert created["security_opt"] == ["no-new-privileges:true"]
+    assert created["tmpfs"]["/tmp"].startswith("rw,noexec,nosuid,")
+    assert created["pids_limit"] == settings.JUDGE_PIDS_LIMIT
 
 
 def test_default_runtime_is_left_to_the_daemon(monkeypatch):

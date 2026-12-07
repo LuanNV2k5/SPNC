@@ -35,3 +35,7 @@ Thumbs.db
 # Backup sets (docs/44): contain personal data, never committed
 backups/
 .drill/
+
+# Temporary public demo credentials and local tunnel state
+TAI_KHOAN_DEMO.txt
+.cloudflared/

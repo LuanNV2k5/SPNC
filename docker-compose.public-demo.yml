@@ -1,0 +1,15 @@
+# Temporary public demo, not a production deployment.
+# Keep databases, Redis, object storage, API and worker on the Docker-only network.
+# The only host port is the Nginx reverse proxy, bound to loopback for cloudflared.
+services:
+  api:
+    ports: !reset []
+    environment:
+      API_DOCS_ENABLED: "false"
+
+  minio:
+    ports: !reset []
+
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-38180}:8080"

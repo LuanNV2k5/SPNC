@@ -79,6 +79,12 @@ class Sandbox:
                 working_dir=workdir,
                 volumes=volumes,
                 network_disabled=True,
+                # Defense in depth for untrusted student code: only the per-run workspace /
+                # build volume is writable; no capabilities or privilege escalation.
+                read_only=True,
+                cap_drop=["ALL"],
+                security_opt=["no-new-privileges:true"],
+                tmpfs={"/tmp": "rw,noexec,nosuid,size=64m,uid=1000,gid=1000"},
                 mem_limit=f"{memory_mb}m",
                 memswap_limit=f"{memory_mb}m",
                 cpu_quota=settings.JUDGE_CPU_QUOTA,

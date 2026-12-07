@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     API_V1_STR: str = "/api/v1"
 
+    # Keep interactive API docs available in local development, disable in public deployments.
+    API_DOCS_ENABLED: bool = True
+
 
 
     # DB
