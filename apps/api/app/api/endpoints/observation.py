@@ -11,8 +11,10 @@ from app.models.user import User
 from app.schemas.observation import (
     AttentionListResponse, ExamObservationResponse, ObservedSessionListResponse,
     SignalListResponse, SnapshotContentResponse, StudentTimelineResponse, TeacherRunListResponse, TimelineResponse,
+    TeacherSubmissionDetailResponse,
 )
 from app.services import observation as svc
+from app.services import teacher_submission
 
 router = APIRouter()
 
@@ -88,6 +90,15 @@ def list_session_runs(
 ):
     items, total = svc.list_session_runs(db, current_user, class_id, student_id, session_id)
     return {"items": items, "total": total}
+
+
+@router.get(STUDENT_PATH + "/submissions/{submission_id}", response_model=TeacherSubmissionDetailResponse,
+            summary="Teacher detail for a student's class-visible submission")
+def get_teacher_submission_detail(
+    class_id: uuid.UUID = Path(...), student_id: uuid.UUID = Path(...), submission_id: uuid.UUID = Path(...),
+    db: Session = Depends(get_db), current_user: User = Depends(require_teacher),
+):
+    return teacher_submission.get_detail(db, current_user, class_id, student_id, submission_id)
 
 
 @router.get(STUDENT_PATH + "/signals", response_model=SignalListResponse,

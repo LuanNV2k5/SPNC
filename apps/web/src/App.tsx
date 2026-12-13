@@ -11,6 +11,7 @@ import { ClassesPage } from "./features/teacher/ClassesPage";
 import { ClassPage } from "./features/teacher/ClassPage";
 import { LiveProvider } from "./features/teacher/LiveProvider";
 import { SessionPage } from "./features/teacher/SessionPage";
+import { TeacherSubmissionDetailPage } from "./features/teacher/TeacherSubmissionDetailPage";
 import { StudentPage } from "./features/teacher/StudentPage";
 import { ProblemEditorPage } from "./features/teacher/ProblemEditorPage";
 import { ProblemsPage } from "./features/teacher/ProblemsPage";
@@ -54,6 +55,7 @@ const router = createBrowserRouter([
               { path: "classes/:classId", element: <ClassPage /> },
               { path: "classes/:classId/students/:studentId", element: <StudentPage /> },
               { path: "classes/:classId/students/:studentId/sessions/:sessionId", element: <SessionPage /> },
+              { path: "classes/:classId/students/:studentId/submissions/:submissionId", element: <TeacherSubmissionDetailPage /> },
               { path: "problems", element: <ProblemsPage /> },
               { path: "problems/new", element: <ProblemEditorPage /> },
               { path: "problems/:problemId", element: <ProblemEditorPage /> },

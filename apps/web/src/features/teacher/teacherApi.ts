@@ -113,6 +113,9 @@ export async function loadTimeline(
 export const getSnapshot = (class_id: string, student_id: string, session_id: string, snapshot_id: string) =>
   call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/sessions/{session_id}/snapshots/{snapshot_id}", { params: { path: { ...cs(class_id, student_id), session_id, snapshot_id } } }));
 
+export const getSubmissionDetail = (class_id: string, student_id: string, submission_id: string) =>
+  call(api.GET("/api/v1/classes/{class_id}/students/{student_id}/submissions/{submission_id}", { params: { path: { class_id, student_id, submission_id } } }));
+
 export const listAnnotations = (student_id: string, session_id?: string, page = 1) =>
   call(api.GET("/api/v1/annotations", { params: { query: { student_id, session_id, page, size: teacherPageSize } } }));
 export const createAnnotation = (body: { student_id: string; session_id?: string; signal_id?: string; content: string }) =>

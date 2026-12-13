@@ -109,6 +109,43 @@ class TimelineResponse(BaseModel):
     runs: List[RunResponse] = []
 
 
+class TeacherSubmissionCase(BaseModel):
+    testcase_id: uuid.UUID
+    order_index: int
+    is_sample: bool
+    verdict: Optional[str] = None
+    passed: Optional[bool] = None
+    execution_time_ms: Optional[int] = None
+    memory_used_kb: Optional[int] = None
+    input: Optional[str] = None
+    expected_output: Optional[str] = None
+    stdout: Optional[str] = None
+    stderr: Optional[str] = None
+    actual_output_note: Optional[str] = None
+
+
+class TeacherSubmissionDetailResponse(BaseModel):
+    id: uuid.UUID
+    student_id: uuid.UUID
+    student_name: str
+    problem_id: uuid.UUID
+    problem_title: str
+    session_id: uuid.UUID
+    snapshot_id: uuid.UUID
+    source_code: Optional[str] = None
+    code_available: bool
+    source: str
+    status: str
+    verdict: Optional[str] = None
+    score: Optional[int] = None
+    compile_error_message: Optional[str] = None
+    input_description: str
+    output_description: str
+    description_saved_at: Optional[datetime] = None
+    cases: List[TeacherSubmissionCase]
+    created_at: datetime
+
+
 class TeacherRunListResponse(BaseModel):
     items: List[RunResponse]
     total: int

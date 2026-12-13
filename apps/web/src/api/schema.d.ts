@@ -694,6 +694,23 @@ export interface paths {
         patch: operations["change_signal_status_api_v1_classes__class_id__students__student_id__signals__signal_id__patch"];
         trace?: never;
     };
+    "/api/v1/classes/{class_id}/students/{student_id}/submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher detail for a student's class-visible submission */
+        get: operations["get_teacher_submission_detail_api_v1_classes__class_id__students__student_id__submissions__submission_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{class_id}/students/{student_id}/timeline": {
         parameters: {
             query?: never;
@@ -3433,6 +3450,95 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** TeacherSubmissionCase */
+        TeacherSubmissionCase: {
+            /**
+             * Testcase Id
+             * Format: uuid
+             */
+            testcase_id: string;
+            /** Order Index */
+            order_index: number;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Verdict */
+            verdict?: string | null;
+            /** Passed */
+            passed?: boolean | null;
+            /** Execution Time Ms */
+            execution_time_ms?: number | null;
+            /** Memory Used Kb */
+            memory_used_kb?: number | null;
+            /** Input */
+            input?: string | null;
+            /** Expected Output */
+            expected_output?: string | null;
+            /** Stdout */
+            stdout?: string | null;
+            /** Stderr */
+            stderr?: string | null;
+            /** Actual Output Note */
+            actual_output_note?: string | null;
+        };
+        /** TeacherSubmissionDetailResponse */
+        TeacherSubmissionDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Student Name */
+            student_name: string;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+            /** Problem Title */
+            problem_title: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Snapshot Id
+             * Format: uuid
+             */
+            snapshot_id: string;
+            /** Source Code */
+            source_code?: string | null;
+            /** Code Available */
+            code_available: boolean;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Verdict */
+            verdict?: string | null;
+            /** Score */
+            score?: number | null;
+            /** Compile Error Message */
+            compile_error_message?: string | null;
+            /** Input Description */
+            input_description: string;
+            /** Output Description */
+            output_description: string;
+            /** Description Saved At */
+            description_saved_at?: string | null;
+            /** Cases */
+            cases: components["schemas"]["TeacherSubmissionCase"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** TestCaseCreate */
         TestCaseCreate: {
             /** Expected Output */
@@ -5257,6 +5363,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignalItem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_teacher_submission_detail_api_v1_classes__class_id__students__student_id__submissions__submission_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+                student_id: string;
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherSubmissionDetailResponse"];
                 };
             };
             /** @description Validation Error */
