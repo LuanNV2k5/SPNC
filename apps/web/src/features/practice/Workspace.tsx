@@ -266,7 +266,7 @@ export function Workspace({ session, userId, initialContent, requireIoExplanatio
 
   const ioDirty = inputDescription !== savedInputDescription || outputDescription !== savedOutputDescription;
   const ioMissingRequired = requireIoExplanation && !ioReady && (!inputDescription.trim() || !outputDescription.trim());
-  const saveIoDescriptions = async () => {
+  const saveIoDescriptions = useCallback(async () => {
     const rec = recRef.current;
     if (!ioDirty) return true;
     if (!rec || ioMissingRequired || savingIo) return false;
@@ -289,7 +289,15 @@ export function Workspace({ session, userId, initialContent, requireIoExplanatio
     } finally {
       setSavingIo(false);
     }
-  };
+  }, [ioDirty, ioMissingRequired, inputDescription, outputDescription, savingIo]);
+
+  // Persist each settled edit as a timestamped trace revision, in addition to
+  // the explicit save button and the run/submit flush paths.
+  useEffect(() => {
+    if (!recorder || !ioDirty || ioMissingRequired || savingIo) return;
+    const timer = setTimeout(() => { void saveIoDescriptions(); }, 800);
+    return () => clearTimeout(timer);
+  }, [recorder, ioDirty, ioMissingRequired, savingIo, inputDescription, outputDescription, saveIoDescriptions]);
 
   const doRun = async () => {
     const rec = recorder;
