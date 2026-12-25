@@ -92,6 +92,8 @@ services:
     environment:
       <<: *app-env
       SPNC_BOOTSTRAP_ADMIN_PASSWORD: ${SPNC_BOOTSTRAP_ADMIN_PASSWORD}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
 

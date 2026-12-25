@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpRight, BarChart3, BookOpen, Braces, ClipboardCheck, GraduationCap, LoaderCircle, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, BookOpen, Braces, ClipboardCheck, GraduationCap, LoaderCircle } from "lucide-react";
 import { Link } from "react-router";
 import { api, call } from "../../api/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
@@ -19,23 +19,8 @@ export function StudentHomePage() {
     queryFn: () => call(api.GET("/api/v1/my/practice/problems", { params: { query: { page: 1, size: 5 } } })),
   });
 
-  return <div className="spnc-student-home space-y-7">
-    <section className="spnc-student-welcome">
-      <div className="spnc-student-welcome-copy">
-        <p className="spnc-student-kicker"><Sparkles aria-hidden="true" size={15} /> Không gian học tập</p>
-        <h2>Chào mừng bạn trở lại</h2>
-        <p>Tiếp tục luyện tập và theo dõi hành trình học lập trình của bạn.</p>
-        <Link className="spnc-welcome-action" to="/practice">Bắt đầu luyện tập <ArrowRight aria-hidden="true" size={17} /></Link>
-      </div>
-      <div className="spnc-code-illustration" aria-hidden="true">
-        <div className="spnc-code-window-head"><span className="spnc-code-window-mark"><Braces size={17} /></span><span>mỗi ngày một bước</span><span className="spnc-code-window-dots">•••</span></div>
-        <div className="spnc-code-lines">
-          <span>01</span><code><b>def</b> hoc_hom_nay():</code>
-          <span>02</span><code className="spnc-code-indent"><b>return</b> "tien_bo"</code>
-          <span>03</span><code className="spnc-code-muted"># bat dau tu bai nho</code>
-        </div>
-      </div>
-    </section>
+  return <div className="spnc-student-home space-y-5">
+    <header className="student-dashboard-heading"><div><h2>Học tập của tôi</h2><p>Mở bài tập, kỳ thi và theo dõi tiến độ học tập.</p></div><Link to="/practice" className="student-primary-link">Luyện tập <ArrowRight size={16} /></Link></header>
     <section aria-labelledby="student-shortcuts-title" className="space-y-3">
       <div className="spnc-section-heading"><div><p>Lối tắt</p><h3 id="student-shortcuts-title">Bạn muốn học gì hôm nay?</h3></div></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

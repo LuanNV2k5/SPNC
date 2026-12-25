@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.exam import ExamParticipation, ExamProblem, ParticipationStatus
 from app.models.problem import Problem, ProblemTestCase
+from app.models.run_submit import Submission
 from app.repositories import academic as repo
 from app.services import system_settings
 from app.services.problem_guard import assert_not_deleted, assert_problem_mutable
@@ -297,14 +298,29 @@ def _check_duration(start_time, end_time, duration_minutes) -> None:
     if duration_minutes is not None and duration_minutes * 60 > (end_time - start_time).total_seconds():
         raise HTTPException(status_code=422, detail=_error("EXAM_DURATION_TOO_LONG", "duration_minutes exceeds the exam window"))
 
+def _window_duration_minutes(start_time, end_time) -> int:
+    seconds = (end_time - start_time).total_seconds()
+    if seconds <= 0:
+        raise HTTPException(status_code=422, detail=_error("EXAM_TIME_INVALID", "end_time must be after start_time"))
+    return max(1, round(seconds / 60))
+
 def _assert_exam_editable(e) -> None:
-    """REQ-EXAM-006, docs/38 D6: schedule, problems and classes change only while DRAFT."""
+    """REQ-EXAM-006, docs/38 D6: exam schedule, detach and class changes are DRAFT-only."""
     status = e.status if isinstance(e.status, str) else e.status.value
     if status != "DRAFT":
         raise HTTPException(status_code=409, detail=_error("EXAM_NOT_EDITABLE", "Only a DRAFT exam can be edited"))
 
+def _assert_problem_attachable(e) -> None:
+    """Allow adding problems to an unended PRACTICE exam while keeping exam-mode sets locked."""
+    status = e.status if isinstance(e.status, str) else e.status.value
+    mode = e.mode if isinstance(e.mode, str) else e.mode.value
+    if status == "DRAFT":
+        return
+    if mode == "PRACTICE" and status in {"SCHEDULED", "ONGOING"} and _now_utc() < e.end_time:
+        return
+    raise HTTPException(status_code=409, detail=_error("EXAM_NOT_EDITABLE", "Only a DRAFT exam or an unended PRACTICE exam can accept new problems"))
+
 def create_exam(db: Session, owner: User, req: ExamCreateRequest):
-    _check_duration(req.start_time, req.end_time, req.duration_minutes)
     return repo.create_exam(
         db,
         owner_id=owner.id,
@@ -313,11 +329,29 @@ def create_exam(db: Session, owner: User, req: ExamCreateRequest):
         start_time=req.start_time,
         end_time=req.end_time,
         allow_view_result_after=req.allow_view_result_after,
-        duration_minutes=req.duration_minutes,
+        duration_minutes=_window_duration_minutes(req.start_time, req.end_time),
+        fullscreen_required=req.fullscreen_required,
+        observe_focus_events=req.observe_focus_events,
+        mode=req.mode,
+        ai_assistance_enabled=req.ai_assistance_enabled,
+        require_io_explanation=req.require_io_explanation,
+        prevent_paste=req.prevent_paste,
     )
 
 def list_exams(db: Session, owner: User, skip: int, limit: int):
     return repo.get_exams_by_owner(db, owner.id, skip=skip, limit=limit)
+
+def delete_draft_exam(db: Session, owner: User, exam_id: uuid.UUID) -> None:
+    """Delete an unused draft while preserving every exam with student activity."""
+    exam = get_exam(db, owner, exam_id)
+    status = exam.status if isinstance(exam.status, str) else exam.status.value
+    if status != "DRAFT":
+        raise HTTPException(status_code=409, detail=_error("EXAM_DELETE_ONLY_DRAFT", "Only a draft exam can be deleted"))
+    has_participation = db.query(ExamParticipation.id).filter(ExamParticipation.exam_id == exam_id).first() is not None
+    has_submission = db.query(Submission.id).filter(Submission.exam_id == exam_id).first() is not None
+    if has_participation or has_submission:
+        raise HTTPException(status_code=409, detail=_error("EXAM_DELETE_HAS_ACTIVITY", "An exam with student activity or submissions cannot be deleted"))
+    db.delete(exam)
 
 def get_exam(db: Session, owner: User, exam_id: uuid.UUID):
     e = repo.get_exam_by_id(db, exam_id)
@@ -331,10 +365,26 @@ def update_exam(db: Session, owner: User, exam_id: uuid.UUID, req: ExamUpdateReq
     e = get_exam(db, owner, exam_id)
     update_data = req.model_dump(exclude_none=True)
     status = e.status if isinstance(e.status, str) else e.status.value
-    if set(update_data) == {"allow_view_result_after"}:
-        # D6 exception: result visibility may change after publication (D14), not once cancelled
-        if status == "CANCELLED":
-            raise HTTPException(status_code=409, detail=_error("EXAM_NOT_EDITABLE", "A cancelled exam cannot be edited"))
+    current_mode = e.mode or "EXAM"
+    next_mode = update_data.get("mode", current_mode)
+    next_ai_enabled = update_data.get("ai_assistance_enabled", e.ai_assistance_enabled)
+    if next_mode == "EXAM" and next_ai_enabled:
+        if "mode" in update_data and "ai_assistance_enabled" not in update_data:
+            update_data["ai_assistance_enabled"] = False
+        else:
+            raise HTTPException(status_code=422, detail=_error("AI_PRACTICE_ONLY", "AI assistance is only available in practice mode"))
+    editable_until_end = {
+        "allow_view_result_after", "fullscreen_required", "observe_focus_events", "require_io_explanation", "prevent_paste", "mode", "ai_assistance_enabled",
+        "title", "description", "start_time", "end_time", "duration_minutes",
+    }
+    if update_data and set(update_data).issubset(editable_until_end):
+        if status in {"ENDED", "CANCELLED"} or _now_utc() >= e.end_time:
+            raise HTTPException(status_code=409, detail=_error("EXAM_NOT_EDITABLE", "Exam options cannot be changed after the exam ends"))
+        start_time = update_data.get("start_time", e.start_time)
+        end_time = update_data.get("end_time", e.end_time)
+        if status != "DRAFT" and start_time != e.start_time:
+            raise HTTPException(status_code=409, detail=_error("EXAM_START_LOCKED", "The start time cannot be changed after publication"))
+        update_data["duration_minutes"] = _window_duration_minutes(start_time, end_time)
     elif update_data:
         _assert_exam_editable(e)
         _check_duration(update_data.get("start_time", e.start_time), update_data.get("end_time", e.end_time),
@@ -343,7 +393,7 @@ def update_exam(db: Session, owner: User, exam_id: uuid.UUID, req: ExamUpdateReq
 
 def attach_problem(db: Session, owner: User, exam_id: uuid.UUID, req: AttachProblemRequest):
     e = get_exam(db, owner, exam_id)
-    _assert_exam_editable(e)
+    _assert_problem_attachable(e)
     p = repo.get_problem_by_id(db, req.problem_id)
     if not p:
         raise HTTPException(status_code=404, detail=_error("PROBLEM_NOT_FOUND", "Problem not found"))
@@ -430,6 +480,14 @@ def start_exam_participation(db: Session, student: User, exam_id: uuid.UUID):
 
     existing = repo.get_participation(db, exam_id, student.id)
     if existing:
+        if existing.status == ParticipationStatus.EXPIRED.value:
+            # An earlier release applied a per-student timer. If the teacher has kept
+            # or extended the exam window, let this student resume under the current rule.
+            existing = repo.lock_participation(db, existing.id) or existing
+            if existing.status == ParticipationStatus.EXPIRED.value:
+                existing.status = ParticipationStatus.IN_PROGRESS.value
+                existing.started_at = _now_utc()
+                existing.expired_at = None
         return existing
 
     try:
@@ -503,6 +561,16 @@ def start_practice_session(db: Session, student: User, req: StartPracticeSession
     if not p or p.deleted_at is not None:
         raise HTTPException(status_code=404, detail=_error("PROBLEM_NOT_FOUND", "Problem not found"))
 
+    assignment_class_id = None
+    if req.class_id is not None:
+        membership = repo.get_membership(db, req.class_id, student.id)
+        publication = repo.get_publication(db, req.problem_id, req.class_id)
+        if not membership or not membership.is_active or not publication:
+            raise HTTPException(status_code=403, detail=_error("ASSIGNMENT_FORBIDDEN", "This assignment is not available to your account"))
+        if publication.due_at and _now_utc() >= publication.due_at:
+            raise HTTPException(status_code=403, detail=_error("ASSIGNMENT_CLOSED", "The submission deadline has passed"))
+        assignment_class_id = req.class_id
+
     vis = p.visibility if isinstance(p.visibility, str) else p.visibility.value
     if vis == "PRIVATE":
         raise HTTPException(status_code=403, detail=_error("PROBLEM_FORBIDDEN", "Problem is not accessible"))
@@ -534,6 +602,7 @@ def start_practice_session(db: Session, student: User, req: StartPracticeSession
         language=req.language,
         practice_attempt_id=attempt.id,
         idle_threshold_seconds=system_settings.idle_threshold_seconds(db),   # docs/39 D3
+        assignment_class_id=assignment_class_id,
     )
 
 def list_practice_sessions(db: Session, student: User, skip: int, limit: int):

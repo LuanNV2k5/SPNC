@@ -159,6 +159,14 @@ class CurrentSessionInfo(BaseModel):
     run_count: int
 
 
+class ExamProblemProgress(BaseModel):
+    problem_id: uuid.UUID
+    opened: bool
+    latest_score: Optional[int] = None
+    max_score: int
+    judged_at: Optional[datetime] = None
+
+
 class ExamObservationItem(BaseModel):
     student_id: uuid.UUID
     username: str
@@ -166,9 +174,13 @@ class ExamObservationItem(BaseModel):
     participation_status: str  # NOT_STARTED | IN_PROGRESS | COMPLETED | EXPIRED | CANCELLED (docs/36 D8)
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    latest_activity_at: Optional[datetime] = None
+    run_count: int
     submitted_problem_count: int
+    problem_progress: List[ExamProblemProgress]
     current_session: Optional[CurrentSessionInfo] = None
     signal_count: int
+    io_description_save_count: int = 0
 
 
 class ExamObservationResponse(PaginatedResponse):
@@ -176,6 +188,34 @@ class ExamObservationResponse(PaginatedResponse):
     exam_title: str
     exam_status: str
     items: List[ExamObservationItem]
+
+
+class ExamStudentProblemDetailResponse(BaseModel):
+    exam_id: uuid.UUID
+    student_id: uuid.UUID
+    problem_id: uuid.UUID
+    problem_title: str = ""
+    session_ids: List[uuid.UUID]
+    timeline: List[Dict[str, Any]]
+    runs: List[Dict[str, Any]] = []
+    latest_run: Optional[Dict[str, Any]] = None
+    latest_submission: Optional[Dict[str, Any]] = None
+    input_description: str = ""
+    output_description: str = ""
+    description_saved_at: Optional[datetime] = None
+
+
+class ExamStudentRunDetailResponse(BaseModel):
+    id: uuid.UUID
+    session_id: uuid.UUID
+    created_at: datetime
+    status: str
+    verdict: Optional[str] = None
+    execution_time_ms: Optional[int] = None
+    execution_memory_kb: Optional[int] = None
+    testcase_results: Dict[str, Any]
+    source_code: Optional[str] = None
+    code_available: bool
 
 
 # ---------------------------------------------------------------------------

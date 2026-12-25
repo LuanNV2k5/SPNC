@@ -114,6 +114,10 @@ class Settings(BaseSettings):
     RETENTION_MIN_DAYS: int = 30        # D7 floor: a lower setting is clamped
     REFRESH_TOKEN_PURGE_GRACE_DAYS: int = 7
 
+    # AI tutor: key is read only by the API process, never sent to the browser.
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4.1-mini"
+
     model_config = SettingsConfigDict(case_sensitive=True, env_file=".env")
 
 

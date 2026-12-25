@@ -1,7 +1,7 @@
 """Phase 05 — Academic domain schemas (Class, Problem, Exam, Practice, Session, Submission)."""
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -211,6 +211,67 @@ class PublicationListResponse(BaseModel):
     total: int
 
 
+class ClassAssignmentSettingsUpdate(BaseModel):
+    due_at: Optional[datetime] = None
+    points_possible: int = Field(ge=1, le=1000)
+    prevent_paste: bool
+    fullscreen_required: bool
+    allow_failed_submission: bool
+    allow_submit_without_run: bool
+
+
+class ClassAssignmentSettingsResponse(ClassAssignmentSettingsUpdate):
+    problem_id: uuid.UUID
+    class_id: uuid.UUID
+    title: str
+    due_at: Optional[datetime]
+
+
+class ClassAssignmentStudentProgress(BaseModel):
+    student_id: uuid.UUID
+    username: str
+    full_name: Optional[str]
+    state: str
+    submission_id: Optional[uuid.UUID]
+    session_id: Optional[uuid.UUID]
+    submitted_at: Optional[datetime]
+    score: Optional[int]
+    score_possible: int
+    passed_tests: int
+    total_tests: int
+    run_count: int
+    fullscreen_exit_count: int
+
+
+class ClassAssignmentProgressResponse(BaseModel):
+    problem_id: uuid.UUID
+    title: str
+    due_at: Optional[datetime]
+    points_possible: int
+    student_count: int
+    submitted_count: int
+    passed_all_count: int
+    in_progress_count: int
+    not_started_count: int
+    students: List[ClassAssignmentStudentProgress]
+
+
+class ClassExamAssignmentItem(BaseModel):
+    exam_id: uuid.UUID
+    exam_title: str
+    exam_status: str
+    start_time: datetime
+    end_time: datetime
+    problem_id: uuid.UUID
+    problem_title: str
+    order_index: int
+
+
+class ClassAssignmentListResponse(BaseModel):
+    items: List[ClassAssignmentProgressResponse]
+    exam_items: List[ClassExamAssignmentItem] = Field(default_factory=list)
+
+
 # ---------------------------------------------------------------------------
 # Exam
 # ---------------------------------------------------------------------------
@@ -221,6 +282,18 @@ class ExamCreateRequest(BaseModel):
     end_time: datetime
     duration_minutes: Optional[int] = Field(None, gt=0)
     allow_view_result_after: bool = False
+    mode: Literal["PRACTICE", "EXAM"] = "EXAM"
+    ai_assistance_enabled: bool = False
+    fullscreen_required: bool = True
+    observe_focus_events: bool = True
+    require_io_explanation: bool = False
+    prevent_paste: bool = False
+
+    @model_validator(mode="after")
+    def validate_ai_mode(self):
+        if self.mode == "EXAM" and self.ai_assistance_enabled:
+            raise ValueError("AI assistance can only be enabled in practice mode")
+        return self
 
     @field_validator("end_time")
     @classmethod
@@ -238,6 +311,14 @@ class ExamUpdateRequest(BaseModel):
     end_time: Optional[datetime] = None
     duration_minutes: Optional[int] = Field(None, gt=0)
     allow_view_result_after: Optional[bool] = None
+    mode: Optional[Literal["PRACTICE", "EXAM"]] = None
+    ai_assistance_enabled: Optional[bool] = None
+    fullscreen_required: Optional[bool] = None
+    observe_focus_events: Optional[bool] = None
+    require_io_explanation: Optional[bool] = None
+    prevent_paste: Optional[bool] = None
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class ExamCancelRequest(BaseModel):
@@ -256,6 +337,12 @@ class ExamResponse(BaseModel):
     status: str
     duration_minutes: Optional[int] = None
     allow_view_result_after: bool = False
+    mode: str = "EXAM"
+    ai_assistance_enabled: bool = False
+    fullscreen_required: bool = True
+    observe_focus_events: bool = True
+    require_io_explanation: bool = False
+    prevent_paste: bool = False
     cancelled_at: Optional[datetime] = None
     cancel_reason: Optional[str] = None
     created_at: datetime
@@ -346,6 +433,7 @@ class ParticipationResponse(BaseModel):
 class StartPracticeSessionRequest(BaseModel):
     problem_id: uuid.UUID
     language: str
+    class_id: Optional[uuid.UUID] = None
 
     @field_validator("language")
     @classmethod
@@ -382,6 +470,7 @@ class SessionResponse(BaseModel):
     is_exam_context: bool
     exam_participation_id: Optional[uuid.UUID]
     practice_attempt_id: Optional[uuid.UUID]
+    assignment_class_id: Optional[uuid.UUID] = None
     status: str
     termination_source: Optional[str]
     opened_at: datetime

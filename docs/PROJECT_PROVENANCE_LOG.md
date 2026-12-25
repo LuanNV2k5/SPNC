@@ -957,3 +957,31 @@ Note:
 Student exam-taking UI with one additive student-scoped problem-content endpoint; no database migration. Hidden tests remain server-only. No visual-polish pass was performed. The main JavaScript bundle remains above the Vite size warning threshold. Admin/statistics UI and other deferred roadmap work remain unordered and require a separate scope decision.
 
 Post-merge correction: main run 41105789029 exposed that the new student home redirect broke the existing practice home journey (AC-20A-02 and AC-20A-07). Follow-up PR #20 (`c8907c1`) restores `/practice` as the student home; the full workflow-dispatch run 41106800105, including Compose E2E, passed.
+
+## Decision Update: Exam Resubmissions Use the Latest Score
+
+Date:
+2026-12-19
+
+Status:
+APPROVED_BY_PROJECT_OWNER
+
+Approval Source:
+Project Owner instruction: “Được nộp nhiều lần, lấy điểm lần cuối cùng nộp”.
+
+Decision:
+Students may submit multiple attempts during the exam participation window by starting a new session after each submission. For each exam problem, `ExamParticipation.total_score` uses that problem's latest judged submission score; earlier submissions remain in history for teacher review. This supersedes docs/36 D5's earlier best-score decision.
+
+## Decision Update: Teacher-Configured Exam Window Is the Only Deadline
+
+Date:
+2026-12-19
+
+Status:
+APPROVED_BY_PROJECT_OWNER
+
+Approval Source:
+Project Owner instruction: “mấy cái thời gian phải cập nhật theo giáo viên tùy chỉnh, chỉ cần giáo viên chỉnh còn hạn làm là được vào làm”.
+
+Decision:
+An exam participant may enter, edit, run and submit until the teacher-configured `end_time`; the derived `duration_minutes` is informational and must not expire an individual participant early. The scheduler finalizes active sessions only when the exam window ends. A participant previously marked EXPIRED by the former per-student timer may resume if the exam remains open or the teacher extends its end time.

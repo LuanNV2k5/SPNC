@@ -1,4 +1,4 @@
-"""Phase 12B — Exam edit lock, per-student duration, post-deadline cutoff (docs/38 D6-D8; AC-12-06..08).
+"""Phase 12B — Exam edit lock, teacher-controlled end time, post-deadline cutoff (docs/38 D6-D8; AC-12-06..08).
 
 Reuses the Phase 10 fixtures (guarded database spnc_phase10_submission_test).
 """
@@ -8,7 +8,6 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, text
 
 from app.models.exam import ExamParticipation
-from app.models.run_submit import Submission
 from app.models.session import CodingSession
 from app.models.trace import CodeSnapshot
 from app.models.user import User
@@ -82,47 +81,42 @@ def test_exam_editable_only_while_draft(db, world):
 
 
 # ---------------------------------------------------------------------------
-# AC-12-07 — duration
+# AC-12-07 — duration is derived from the teacher-configured window
 # ---------------------------------------------------------------------------
-def test_duration_validation(world):
+def test_duration_is_derived_from_exam_window(world):
     w = world
     body = {"title": "E", "start_time": _iso(60), "end_time": _iso(120)}
     r = client.post("/api/v1/exams", json={**body, "duration_minutes": 45}, headers=w["h_t"])
-    assert r.status_code == 201 and r.json()["duration_minutes"] == 45
+    assert r.status_code == 201 and r.json()["duration_minutes"] == 60
     too_long = client.post("/api/v1/exams", json={**body, "duration_minutes": 61}, headers=w["h_t"])
-    assert too_long.status_code == 422 and too_long.json()["error_code"] == "EXAM_DURATION_TOO_LONG"
+    assert too_long.status_code == 201 and too_long.json()["duration_minutes"] == 60
     assert client.post("/api/v1/exams", json={**body, "duration_minutes": 0}, headers=w["h_t"]).status_code == 422
     eid = r.json()["id"]
-    assert client.patch(f"/api/v1/exams/{eid}", json={"duration_minutes": 61}, headers=w["h_t"]).status_code == 422
-    assert client.patch(f"/api/v1/exams/{eid}", json={"duration_minutes": 30}, headers=w["h_t"]).json()["duration_minutes"] == 30
+    assert client.patch(f"/api/v1/exams/{eid}", json={"duration_minutes": 61}, headers=w["h_t"]).json()["duration_minutes"] == 60
+    assert client.patch(f"/api/v1/exams/{eid}", json={"duration_minutes": 30}, headers=w["h_t"]).json()["duration_minutes"] == 60
 
 
-def test_participant_deadline_blocks_every_write(db, world):
-    """Window still open, but the student's own 30 minutes are over (D7) -> nothing is accepted (D8)."""
+def test_derived_duration_does_not_block_exam_writes(db, world):
+    """The participant keeps access until the teacher-configured exam end time."""
     w = world
     eid, parts = _running_exam(db, w, duration=30)
     part = parts["stu"]
+    participation = db.get(ExamParticipation, uuid.UUID(part))
+    participation.status = "EXPIRED"
+    participation.expired_at = datetime.now(timezone.utc)
+    participation.started_at = datetime.now(timezone.utc) - timedelta(minutes=31)
+    db.commit()
+    resumed = client.post(f"/api/v1/my/exams/{eid}/start", headers=w["h_s"])
+    assert resumed.status_code == 200 and resumed.json()["status"] == "IN_PROGRESS"
     sid = _exam_session(w, part, w["h_s"]).json()["id"]
-    snap = _snapshot(w["h_s"], sid, "SUM\n")                       # accepted while time remains
-    _started(part, datetime.now(timezone.utc) - timedelta(minutes=31))
 
-    def expect_ended(r):
-        assert r.status_code == 403, r.text
-        assert r.json()["error_code"] == "EXAM_ENDED"
-
-    expect_ended(_submit(w["h_s"], sid, snap))
-    expect_ended(_exam_session(w, part, w["h_s"]))
-    expect_ended(client.post(f"/api/v1/my/coding-sessions/{sid}/snapshots", json={
-        "reason": "RUN", "language": "PYTHON3", "source_code": "late\n", "line_count": 1}, headers=w["h_s"]))
-    expect_ended(client.post(f"/api/v1/my/coding-sessions/{sid}/trace-events/batch", json={"events": [{
-        "sequence_number": 1, "event_type": "EDITOR_CHANGED", "client_timestamp": datetime.now(timezone.utc).isoformat(),
-        "payload": {"operation_type": "INSERT", "range_offset": 0, "range_length": 0,
-                    "text": "x", "editor_version": "1", "input_source": "typing"}}]}, headers=w["h_s"]))
+    late = client.post(f"/api/v1/my/coding-sessions/{sid}/snapshots", json={
+        "reason": "RUN", "language": "PYTHON3", "source_code": "SUM\n", "line_count": 1}, headers=w["h_s"])
+    assert late.status_code == 201, late.text
+    assert _submit(w["h_s"], sid, late.json()["id"]).status_code == 201
+    assert _exam_session(w, part, w["h_s"]).status_code == 200
     assert client.put(f"/api/v1/my/coding-sessions/{sid}/scratchpad", json={
         "content": "notes", "client_timestamp": datetime.now(timezone.utc).isoformat()}, headers=w["h_s"]).status_code == 404
-    expect_ended(client.post(f"/api/v1/my/exams/{eid}/finalize", headers=w["h_s"]))
-    r = client.post(f"/api/v1/my/coding-sessions/{sid}/runs", json={"snapshot_id": snap}, headers=w["h_s"])
-    assert r.status_code == 403
 
     assert len(db.scalars(select(CodeSnapshot).where(CodeSnapshot.session_id == uuid.UUID(sid))).all()) == 1
 
@@ -145,27 +139,25 @@ def test_practice_sessions_unaffected(db, world):
     assert _snapshot(w["h_s2"], sid, "print(1)\n")
 
 
-def test_scheduler_finalizes_participant_whose_duration_ran_out(db, world, enqueued):
+def test_scheduler_does_not_expire_participant_when_derived_duration_runs_out(db, world, enqueued):
     w = world
     eid, parts = _running_exam(db, w, duration=30, students=("stu", "stu2"))
     sid = _exam_session(w, parts["stu"], w["h_s"]).json()["id"]
     snap = _snapshot(w["h_s"], sid, "SUM\n")
     created = db.get(CodeSnapshot, uuid.UUID(snap)).created_at
-    # stu's deadline falls just after the snapshot; stu2 started now and keeps working
+    # The former per-student deadline has passed, but the teacher's exam window remains open.
     _started(parts["stu"], created + timedelta(milliseconds=1) - timedelta(minutes=30))
 
     with TestingSessionLocal() as s:
         result = exam_lifecycle.run_tick(s)
-    assert result["ended"] == 0 and len(result["auto_submissions"]) == 1
+    assert result["ended"] == 0 and result["auto_submissions"] == []
     db.expire_all()
-    sub = db.get(Submission, result["auto_submissions"][0])
-    assert sub.source == "SYSTEM_EXAM_TIMEOUT" and str(sub.snapshot_id) == snap
     s1 = db.get(CodingSession, uuid.UUID(sid))
-    assert s1.status == "ENDED" and s1.termination_source == "SYSTEM_EXAM_TIMEOUT"
+    assert s1.status == "ACTIVE"
     p1, p2 = db.get(ExamParticipation, uuid.UUID(parts["stu"])), db.get(ExamParticipation, uuid.UUID(parts["stu2"]))
-    assert p1.status == "EXPIRED" and p1.expired_at is not None
+    assert p1.status == "IN_PROGRESS" and p1.expired_at is None
     assert p2.status == "IN_PROGRESS"
-    assert enqueued == result["auto_submissions"]
+    assert enqueued == []
 
     # Idempotent
     with TestingSessionLocal() as s:

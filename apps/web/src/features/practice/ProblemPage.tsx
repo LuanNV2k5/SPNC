@@ -1,7 +1,7 @@
 import { LoaderCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { difficultyLabel, languageLabel, t } from "../../i18n/vi";
@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthContext";
 import * as P from "./practiceApi";
 import { getTraceStore } from "./traceStore";
 import { Workspace } from "./Workspace";
+import { activatePracticeFocus, deactivatePracticeFocus } from "./PracticeFocusGuard";
 
 type View = { kind: "loading" } | { kind: "error" } | { kind: "choose" } | { kind: "active"; session: P.Session; content: string; recovered: boolean };
 
@@ -58,8 +59,11 @@ function Statement({ problem, full }: { problem: P.Problem; full: boolean }) {
 
 export function ProblemPage() {
   const { problemId = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const classId = searchParams.get("class_id") ?? undefined;
   const { user } = useAuth();
   const problem = useQuery({ queryKey: ["problem", problemId], queryFn: () => P.getProblem(problemId) });
+  const assignment = useQuery({ queryKey: ["student-assignment", classId, problemId], queryFn: () => P.getStudentAssignmentSettings(classId!, problemId), enabled: Boolean(classId) });
   const [view, setView] = useState<View>({ kind: "loading" });
   const [language, setLanguage] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -93,6 +97,11 @@ export function ProblemPage() {
   useEffect(() => {
     void resolve();
   }, [resolve]);
+  useEffect(() => {
+    if (user && view.kind === "active" && view.session.assignment_class_id && assignment.data?.fullscreen_required) {
+      activatePracticeFocus(user.id, { sessionId: view.session.id, classId: view.session.assignment_class_id, problemId });
+    }
+  }, [view, assignment.data, user, problemId]);
 
   const languages = problem.data?.supported_languages ?? [];
   const chosen = language ?? languages[0] ?? null;
@@ -102,7 +111,11 @@ export function ProblemPage() {
     setStarting(true);
     setError(null);
     try {
-      const session = await P.startSession(problemId, chosen);
+      if (classId && assignment.data?.fullscreen_required) {
+        await document.documentElement.requestFullscreen();
+        if (!document.fullscreenElement) throw new Error("Hãy bật toàn màn hình để bắt đầu bài tập.");
+      }
+      const session = await P.startSession(problemId, chosen, classId);
       setView({ kind: "active", session, content: "", recovered: false });
     } catch (err) {
       setError(err);
@@ -123,13 +136,9 @@ export function ProblemPage() {
 
   return (
     <div className="space-y-4">
-      <Button asChild variant="ghost" size="sm"><Link to="/practice">{t.problem.backToList}</Link></Button>
-    <div className="grid items-start gap-6 md:grid-cols-[5fr_7fr]">
-      <div>
-        <Card className="md:sticky md:top-[88px]"><CardContent className="pt-6">
-          <Statement problem={problem.data} full={view.kind === "active" && readySessionId === view.session.id} />
-        </CardContent></Card>
-      </div>
+      {view.kind !== "active" && <Button asChild variant="ghost" size="sm"><Link to="/practice">{t.problem.backToList}</Link></Button>}
+      {view.kind === "active" ? <Workspace key={view.session.id} session={view.session} userId={user.id} initialContent={view.content} requireIoExplanation={problem.data.require_io_explanation} preventPaste={assignment.data?.prevent_paste} problemContent={<Statement problem={problem.data} full={readySessionId === view.session.id} />} onReady={setReadySessionId} recovered={view.recovered} onClosed={() => { deactivatePracticeFocus(user.id, view.session.id); void resolve(); }} /> : <div className="student-coding-layout grid items-start gap-4 xl:grid-cols-[minmax(280px,1fr)_minmax(0,2fr)]">
+      <div><Card className="md:sticky md:top-[88px]"><CardContent className="pt-6"><Statement problem={problem.data} full={false} /></CardContent></Card></div>
       <div>
         <ErrorAlert error={error} />
         {view.kind === "loading" && <LoaderCircle className="animate-spin text-blue-600" role="status" aria-label="Đang tải phiên" />}
@@ -138,15 +147,16 @@ export function ProblemPage() {
           <Card><CardContent className="space-y-4 pt-6">
             <div><h3 className="text-lg font-bold">Bắt đầu phiên làm bài</h3><p className="mt-1 text-sm text-slate-500">{t.problem.chooseLanguage}</p></div>
             <label htmlFor="practice-session-language" className="block text-sm font-semibold">{t.problem.chooseLanguage}</label><select id="practice-session-language" className="h-10 rounded-lg border border-input bg-white px-3 text-sm" value={chosen ?? ""} onChange={(event) => setLanguage(event.currentTarget.value)}>{languages.map((l) => <option key={l} value={l}>{languageLabel[l] ?? l}</option>)}</select>
-            <Button onClick={() => void start()} disabled={starting || !chosen} data-testid="start-session" size="lg">
+            {classId && assignment.isPending && <p role="status" className="text-sm text-slate-500">Đang tải tùy chọn bài tập…</p>}
+            <ErrorAlert error={assignment.error} />
+            {classId && assignment.data?.due_at && <p className="text-sm text-slate-500">Hạn nộp: {new Date(assignment.data.due_at).toLocaleString("vi-VN")}</p>}
+            <Button onClick={() => void start()} disabled={starting || !chosen || (Boolean(classId) && (assignment.isPending || Boolean(assignment.error)))} data-testid="start-session" size="lg">
               {t.problem.start}
             </Button>
           </CardContent></Card>
         )}
-        {view.kind === "active" && (
-          <Workspace key={view.session.id} session={view.session} userId={user.id} initialContent={view.content} requireIoExplanation={problem.data.require_io_explanation} onReady={setReadySessionId} recovered={view.recovered} onClosed={() => void resolve()} />
-        )}
       </div>
-    </div></div>
+    </div>}
+    </div>
   );
 }

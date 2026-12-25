@@ -20,7 +20,7 @@ The approved roadmap requires a specification and Project Owner approval before 
 - Let an assigned student start or resume participation while the backend permits it.
 - Show the exam's ordered problems, maximum score and student-visible statement/sample data after participation starts.
 - Reuse the current coding workspace for exam sessions, including trace persistence, run, submit and judged-result visibility.
-- Show the per-student deadline as an informational timer and let the student explicitly finalize participation.
+- Show the teacher-configured exam end time as an informational timer and let the student explicitly finalize participation.
 - Present completed, expired and cancelled participation in a read-only state with only results the API marks visible.
 - Support desktop and mobile interaction; this is functional responsive work, not visual polish.
 
@@ -57,7 +57,7 @@ It returns exam problems in `order_index` order with each problem's id, title, s
 | D1 | Student-visible exam problems | Add the scoped endpoint above; return only ordered problem content and public samples. Do not expose hidden tests. |
 | D2 | When problem content becomes available | Require an assigned student with `IN_PROGRESS` participation. The list page may show an upcoming exam summary before its start time, but no problem content. |
 | D3 | Session behaviour | Reuse the existing exam-session start endpoint, which resumes the active session for the same participation/problem. Reuse the current workspace trace and submission flow without changing its contract. |
-| D4 | Deadline display | Calculate the displayed deadline from server timestamps as `min(participation.started_at + duration_minutes, exam.end_time)`; if duration is null, use `end_time`. Treat the timer as informational; server authorization remains authoritative. |
+| D4 | Deadline display | Display `exam.end_time` from the teacher's configuration; `duration_minutes` is derived window length and does not impose an earlier per-student cutoff (owner update 2026-12-19). Server authorization remains authoritative. |
 | D5 | Finalize and submit | Submission ends that coding session as today. Student finalization ends active sessions without creating an automatic submission; timeout auto-submit remains the backend's existing behavior. Confirm before explicit finalization. |
 | D6 | Results | Show verdict/score/judge detail only when the submission response sets `result_visible`; never infer visibility in the client. |
 | D7 | Error handling | Show API errors for not-yet-open, ended, cancelled or unassigned exams; provide a refresh/re-entry action for recoverable states. Do not bypass backend access decisions. |

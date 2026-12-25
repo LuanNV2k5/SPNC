@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import metrics
 from app.core.config import settings
+from app.models.ai_tutor import AIChatExchange
 from app.models.exam import Exam, ExamParticipation, ExamStatus
 from app.models.observation import TraceSignalOutbox
 from app.models.run_submit import Run, Submission
@@ -99,6 +100,7 @@ def _new_result(apply: bool, days: int, cutoff: datetime) -> Dict:
         "eligible_sessions": 0,
         "sessions_purged": 0,
         "trace_events": 0,
+        "ai_chat_exchanges": 0,
         "scratchpad_revisions": 0,
         "code_snapshots": 0,
         "blobs_deleted": 0,
@@ -125,6 +127,8 @@ def _purge_batch(db: Session, cutoff: datetime, days: int, now: datetime, batch_
     counts = {
         "trace_events": db.execute(delete(TraceEvent).where(TraceEvent.session_id.in_(session_ids))
                                    .execution_options(synchronize_session=False)).rowcount,
+        "ai_chat_exchanges": db.execute(delete(AIChatExchange).where(AIChatExchange.session_id.in_(session_ids))
+                                        .execution_options(synchronize_session=False)).rowcount,
         "scratchpad_revisions": db.execute(delete(ScratchpadRevision).where(ScratchpadRevision.session_id.in_(session_ids))
                                            .execution_options(synchronize_session=False)).rowcount,
     }
@@ -194,6 +198,7 @@ def purge(db: Session, *, apply: bool, now: Optional[datetime] = None, batch_siz
         ids = select(CodingSession.id).where(_eligible(cutoff))
         result["sessions_purged"] = result["eligible_sessions"]
         result["trace_events"] = _count(db, TraceEvent, TraceEvent.session_id.in_(ids))
+        result["ai_chat_exchanges"] = _count(db, AIChatExchange, AIChatExchange.session_id.in_(ids))
         result["scratchpad_revisions"] = _count(db, ScratchpadRevision, ScratchpadRevision.session_id.in_(ids))
         result["code_snapshots"] = _count(db, CodeSnapshot, _purgeable_snapshots(ids))
         result["refresh_sessions"] = _count(db, RefreshSession, _expired_tokens(now))
@@ -208,7 +213,8 @@ def purge(db: Session, *, apply: bool, now: Optional[datetime] = None, batch_siz
         result["batches"] += 1
         result["sessions_purged"] += batch["sessions"]
         metrics.RETENTION_SESSIONS.labels(outcome="purged").inc(batch["sessions"])
-        for data_class, key in (("trace_event", "trace_events"), ("scratchpad_revision", "scratchpad_revisions"),
+        for data_class, key in (("trace_event", "trace_events"), ("ai_chat_exchange", "ai_chat_exchanges"),
+                                ("scratchpad_revision", "scratchpad_revisions"),
                                 ("code_snapshot", "code_snapshots")):
             result[key] += batch[key]
             metrics.RETENTION_ROWS.labels(data_class=data_class).inc(batch[key])

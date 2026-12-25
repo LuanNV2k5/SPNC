@@ -75,6 +75,12 @@ class ProblemClassPublication(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     problem_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"), index=True)
     class_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("classes.id", ondelete="CASCADE"), index=True)
+    due_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    points_possible: Mapped[int] = mapped_column(Integer, default=10, server_default="10", nullable=False)
+    prevent_paste: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    fullscreen_required: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    allow_failed_submission: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    allow_submit_without_run: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
 
     problem: Mapped["Problem"] = relationship("Problem", back_populates="class_publications")
     class_org: Mapped["Class"] = relationship("Class")

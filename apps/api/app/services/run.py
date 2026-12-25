@@ -4,6 +4,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from app.models.session import CodingSession, SessionStatus
+from app.models.exam import Exam, ExamParticipation
 from app.models.problem import Problem
 from app.models.run_submit import Run
 from app.models.trace import CodeSnapshot
@@ -25,7 +26,12 @@ class RunService:
             raise HTTPException(status_code=403, detail="RUN_SESSION_NOT_ACTIVE: Session is not ACTIVE")
 
         problem = db.get(Problem, coding_session.problem_id)
-        if problem and problem.require_io_explanation and (
+        exam_requires_io = False
+        if coding_session.is_exam_context and coding_session.exam_participation_id:
+            participation = db.get(ExamParticipation, coding_session.exam_participation_id)
+            exam = db.get(Exam, participation.exam_id) if participation else None
+            exam_requires_io = bool(exam and exam.require_io_explanation)
+        if (problem and problem.require_io_explanation or exam_requires_io) and (
             not coding_session.student_input_description.strip()
             or not coding_session.student_output_description.strip()
         ):
@@ -33,6 +39,12 @@ class RunService:
 
         # docs/38 D8: no runs after the participant's exam deadline
         assert_session_writable(db, coding_session, datetime.now(timezone.utc))
+        assignment = None
+        if coding_session.assignment_class_id:
+            from app.services.class_assignments import session_publication
+            assignment = session_publication(db, coding_session)
+            if assignment.due_at and datetime.now(timezone.utc) >= assignment.due_at:
+                raise HTTPException(status_code=403, detail={"error_code": "ASSIGNMENT_CLOSED", "message": "The submission deadline has passed"})
 
         # Verify snapshot exists and belongs to this session
         snapshot = db.get(CodeSnapshot, snapshot_id)

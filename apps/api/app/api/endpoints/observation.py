@@ -11,12 +11,33 @@ from app.models.user import User
 from app.schemas.observation import (
     AttentionListResponse, ExamObservationResponse, ObservedSessionListResponse,
     SignalListResponse, SnapshotContentResponse, StudentTimelineResponse, TeacherRunListResponse, TimelineResponse,
+    ExamStudentProblemDetailResponse, ExamStudentRunDetailResponse,
     TeacherSubmissionDetailResponse,
 )
 from app.services import observation as svc
 from app.services import teacher_submission
 
 router = APIRouter()
+
+
+@router.get("/exams/{exam_id}/students/{student_id}/problems/{problem_id}/detail",
+            response_model=ExamStudentProblemDetailResponse,
+            summary="Teacher detail for one student's exam problem")
+def get_exam_student_problem_detail(
+    exam_id: uuid.UUID, student_id: uuid.UUID, problem_id: uuid.UUID,
+    db: Session = Depends(get_db), current_user: User = Depends(require_teacher),
+):
+    return svc.get_exam_student_problem_detail(db, current_user, exam_id, student_id, problem_id)
+
+
+@router.get("/exams/{exam_id}/students/{student_id}/problems/{problem_id}/runs/{run_id}",
+            response_model=ExamStudentRunDetailResponse,
+            summary="Teacher detail for one run of a student's exam problem")
+def get_exam_student_run_detail(
+    exam_id: uuid.UUID, student_id: uuid.UUID, problem_id: uuid.UUID, run_id: uuid.UUID,
+    db: Session = Depends(get_db), current_user: User = Depends(require_teacher),
+):
+    return svc.get_exam_student_run_detail(db, current_user, exam_id, student_id, problem_id, run_id)
 
 STUDENT_PATH = "/classes/{class_id}/students/{student_id}"
 SESSION_PATH = STUDENT_PATH + "/sessions/{session_id}"

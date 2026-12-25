@@ -89,15 +89,22 @@ def exam_max_score(db: Session, exam_id: uuid.UUID, problem_id: uuid.UUID) -> Op
 
 
 def recompute_exam_total(db: Session, exam_id: uuid.UUID, student_id: uuid.UUID) -> Optional[int]:
-    """D5: total = sum over exam problems of the best judged score."""
-    best = (
-        select(Submission.problem_id, func.max(Submission.score).label("best"))
+    """D5: total = sum of each problem's most recently judged submission score."""
+    ranked = (
+        select(
+            Submission.problem_id,
+            Submission.score,
+            func.row_number().over(
+                partition_by=Submission.problem_id,
+                order_by=(Submission.created_at.desc(), Submission.id.desc()),
+            ).label("attempt_rank"),
+        )
         .where(and_(Submission.exam_id == exam_id, Submission.student_id == student_id,
-                    Submission.status == RunStatus.COMPLETED.value, Submission.score.isnot(None)))
-        .group_by(Submission.problem_id)
+                    Submission.status.in_((RunStatus.COMPLETED.value, RunStatus.FAILED_INTERNAL.value))))
         .subquery()
     )
-    total = db.scalar(select(func.coalesce(func.sum(best.c.best), 0))) or 0
+    total = db.scalar(select(func.coalesce(func.sum(func.coalesce(ranked.c.score, 0)), 0))
+                      .where(ranked.c.attempt_rank == 1)) or 0
     participation = db.scalar(
         select(ExamParticipation).where(and_(ExamParticipation.exam_id == exam_id, ExamParticipation.student_id == student_id))
         .with_for_update()

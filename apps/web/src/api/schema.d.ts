@@ -454,6 +454,58 @@ export interface paths {
         patch: operations["update_class_api_v1_classes__class_id__patch"];
         trace?: never;
     };
+    "/api/v1/classes/{class_id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List published practice assignments with class progress */
+        get: operations["class_assignments_api_v1_classes__class_id__assignments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{class_id}/assignments/{problem_id}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher view of one published assignment's class progress */
+        get: operations["class_assignment_progress_api_v1_classes__class_id__assignments__problem_id__progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{class_id}/assignments/{problem_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read settings for a published class assignment */
+        get: operations["get_class_assignment_settings_api_v1_classes__class_id__assignments__problem_id__settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update settings for a published class assignment */
+        patch: operations["update_class_assignment_settings_api_v1_classes__class_id__assignments__problem_id__settings_patch"];
+        trace?: never;
+    };
     "/api/v1/classes/{class_id}/attention": {
         parameters: {
             query?: never;
@@ -757,7 +809,8 @@ export interface paths {
         get: operations["get_exam_api_v1_exams__exam_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete an unused draft exam (Teacher owner only) */
+        delete: operations["delete_exam_api_v1_exams__exam_id__delete"];
         options?: never;
         head?: never;
         /** [P05-E04] Update exam (Teacher owner only) */
@@ -811,6 +864,23 @@ export interface paths {
         post?: never;
         /** [P05-E10] Unassign class from exam (Teacher owner) */
         delete: operations["unassign_class_api_v1_exams__exam_id__classes__class_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/{exam_id}/focus-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Exam Focus */
+        get: operations["read_exam_focus_api_v1_exams__exam_id__focus_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -885,6 +955,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exams/{exam_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen a cancelled exam as DRAFT so its owner can edit and publish it again */
+        post: operations["reopen_exam_api_v1_exams__exam_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exams/{exam_id}/statistics": {
         parameters: {
             query?: never;
@@ -894,6 +981,40 @@ export interface paths {
         };
         /** [P10-ST02] Exam statistics (owner Teacher) */
         get: operations["exam_statistics_api_v1_exams__exam_id__statistics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/{exam_id}/students/{student_id}/problems/{problem_id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher detail for one student's exam problem */
+        get: operations["get_exam_student_problem_detail_api_v1_exams__exam_id__students__student_id__problems__problem_id__detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exams/{exam_id}/students/{student_id}/problems/{problem_id}/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teacher detail for one run of a student's exam problem */
+        get: operations["get_exam_student_run_detail_api_v1_exams__exam_id__students__student_id__problems__problem_id__runs__run_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -930,6 +1051,23 @@ export interface paths {
         put?: never;
         /** [P12-C01] Join a class with its invite code (Student) */
         post: operations["join_class_api_v1_my_classes_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my/classes/{class_id}/assignments/{problem_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get settings of an assignment in a student's class */
+        get: operations["my_class_assignment_settings_api_v1_my_classes__class_id__assignments__problem_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1116,6 +1254,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my/exam-sessions/{session_id}/ai-chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the student's AI hint history for an allowed practice exam session */
+        get: operations["ai_chat_history_api_v1_my_exam_sessions__session_id__ai_chat_get"];
+        put?: never;
+        /** Ask the practice-only AI tutor for a hint; never sends code or hidden tests */
+        post: operations["ai_chat_ask_api_v1_my_exam_sessions__session_id__ai_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my/exam-sessions/{session_id}/end": {
         parameters: {
             query?: never;
@@ -1161,6 +1317,23 @@ export interface paths {
         put?: never;
         /** [P10-E03] Finish my exam: IN_PROGRESS -> COMPLETED (Student) */
         post: operations["finalize_exam_api_v1_my_exams__exam_id__finalize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my/exams/{exam_id}/focus-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Exam Focus */
+        post: operations["record_exam_focus_api_v1_my_exams__exam_id__focus_events_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1304,6 +1477,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my/practice/sessions/{session_id}/focus-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record fullscreen and window-focus events for a published practice assignment */
+        post: operations["record_practice_focus_api_v1_my_practice_sessions__session_id__focus_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my/submissions": {
         parameters: {
             query?: never;
@@ -1330,6 +1520,23 @@ export interface paths {
         };
         /** [P05-A02] Get submission detail (Student owner only) */
         get: operations["get_submission_api_v1_my_submissions__submission_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Tasks */
+        get: operations["my_tasks_api_v1_my_tasks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1534,6 +1741,33 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AIChatAskRequest */
+        AIChatAskRequest: {
+            /** Question */
+            question: string;
+        };
+        /** AIChatExchangeResponse */
+        AIChatExchangeResponse: {
+            /** Answer */
+            answer: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+        };
+        /** AIChatHistoryResponse */
+        AIChatHistoryResponse: {
+            /** Items */
+            items: components["schemas"]["AIChatExchangeResponse"][];
+        };
         /** AdminAuditLogListResponse */
         AdminAuditLogListResponse: {
             /** Items */
@@ -2167,12 +2401,150 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** ClassAssignmentListResponse */
+        ClassAssignmentListResponse: {
+            /** Exam Items */
+            exam_items?: components["schemas"]["ClassExamAssignmentItem"][];
+            /** Items */
+            items: components["schemas"]["ClassAssignmentProgressResponse"][];
+        };
+        /** ClassAssignmentProgressResponse */
+        ClassAssignmentProgressResponse: {
+            /** Due At */
+            due_at: string | null;
+            /** In Progress Count */
+            in_progress_count: number;
+            /** Not Started Count */
+            not_started_count: number;
+            /** Passed All Count */
+            passed_all_count: number;
+            /** Points Possible */
+            points_possible: number;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+            /** Student Count */
+            student_count: number;
+            /** Students */
+            students: components["schemas"]["ClassAssignmentStudentProgress"][];
+            /** Submitted Count */
+            submitted_count: number;
+            /** Title */
+            title: string;
+        };
+        /** ClassAssignmentSettingsResponse */
+        ClassAssignmentSettingsResponse: {
+            /** Allow Failed Submission */
+            allow_failed_submission: boolean;
+            /** Allow Submit Without Run */
+            allow_submit_without_run: boolean;
+            /**
+             * Class Id
+             * Format: uuid
+             */
+            class_id: string;
+            /** Due At */
+            due_at: string | null;
+            /** Fullscreen Required */
+            fullscreen_required: boolean;
+            /** Points Possible */
+            points_possible: number;
+            /** Prevent Paste */
+            prevent_paste: boolean;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+            /** Title */
+            title: string;
+        };
+        /** ClassAssignmentSettingsUpdate */
+        ClassAssignmentSettingsUpdate: {
+            /** Allow Failed Submission */
+            allow_failed_submission: boolean;
+            /** Allow Submit Without Run */
+            allow_submit_without_run: boolean;
+            /** Due At */
+            due_at?: string | null;
+            /** Fullscreen Required */
+            fullscreen_required: boolean;
+            /** Points Possible */
+            points_possible: number;
+            /** Prevent Paste */
+            prevent_paste: boolean;
+        };
+        /** ClassAssignmentStudentProgress */
+        ClassAssignmentStudentProgress: {
+            /** Full Name */
+            full_name: string | null;
+            /** Fullscreen Exit Count */
+            fullscreen_exit_count: number;
+            /** Passed Tests */
+            passed_tests: number;
+            /** Run Count */
+            run_count: number;
+            /** Score */
+            score: number | null;
+            /** Score Possible */
+            score_possible: number;
+            /** Session Id */
+            session_id: string | null;
+            /** State */
+            state: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Submission Id */
+            submission_id: string | null;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Total Tests */
+            total_tests: number;
+            /** Username */
+            username: string;
+        };
         /** ClassCreateRequest */
         ClassCreateRequest: {
             /** Academic Year */
             academic_year: string;
             /** Name */
             name: string;
+        };
+        /** ClassExamAssignmentItem */
+        ClassExamAssignmentItem: {
+            /**
+             * End Time
+             * Format: date-time
+             */
+            end_time: string;
+            /**
+             * Exam Id
+             * Format: uuid
+             */
+            exam_id: string;
+            /** Exam Status */
+            exam_status: string;
+            /** Exam Title */
+            exam_title: string;
+            /** Order Index */
+            order_index: number;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+            /** Problem Title */
+            problem_title: string;
+            /**
+             * Start Time
+             * Format: date-time
+             */
+            start_time: string;
         };
         /** ClassListResponse */
         ClassListResponse: {
@@ -2309,6 +2681,11 @@ export interface components {
         /** ExamCreateRequest */
         ExamCreateRequest: {
             /**
+             * Ai Assistance Enabled
+             * @default false
+             */
+            ai_assistance_enabled: boolean;
+            /**
              * Allow View Result After
              * @default false
              */
@@ -2322,6 +2699,32 @@ export interface components {
              * Format: date-time
              */
             end_time: string;
+            /**
+             * Fullscreen Required
+             * @default true
+             */
+            fullscreen_required: boolean;
+            /**
+             * Mode
+             * @default EXAM
+             * @enum {string}
+             */
+            mode: "PRACTICE" | "EXAM";
+            /**
+             * Observe Focus Events
+             * @default true
+             */
+            observe_focus_events: boolean;
+            /**
+             * Prevent Paste
+             * @default false
+             */
+            prevent_paste: boolean;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /**
              * Start Time
              * Format: date-time
@@ -2348,8 +2751,19 @@ export interface components {
             current_session?: components["schemas"]["CurrentSessionInfo"] | null;
             /** Full Name */
             full_name: string;
+            /**
+             * Io Description Save Count
+             * @default 0
+             */
+            io_description_save_count: number;
+            /** Latest Activity At */
+            latest_activity_at?: string | null;
             /** Participation Status */
             participation_status: string;
+            /** Problem Progress */
+            problem_progress: components["schemas"]["ExamProblemProgress"][];
+            /** Run Count */
+            run_count: number;
             /** Signal Count */
             signal_count: number;
             /** Started At */
@@ -2384,6 +2798,22 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ExamProblemProgress */
+        ExamProblemProgress: {
+            /** Judged At */
+            judged_at?: string | null;
+            /** Latest Score */
+            latest_score?: number | null;
+            /** Max Score */
+            max_score: number;
+            /** Opened */
+            opened: boolean;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+        };
         /** ExamProblemResponse */
         ExamProblemResponse: {
             /**
@@ -2409,6 +2839,11 @@ export interface components {
         /** ExamResponse */
         ExamResponse: {
             /**
+             * Ai Assistance Enabled
+             * @default false
+             */
+            ai_assistance_enabled: boolean;
+            /**
              * Allow View Result After
              * @default false
              */
@@ -2432,15 +2867,40 @@ export interface components {
              */
             end_time: string;
             /**
+             * Fullscreen Required
+             * @default true
+             */
+            fullscreen_required: boolean;
+            /**
              * Id
              * Format: uuid
              */
             id: string;
             /**
+             * Mode
+             * @default EXAM
+             */
+            mode: string;
+            /**
+             * Observe Focus Events
+             * @default true
+             */
+            observe_focus_events: boolean;
+            /**
              * Owner Id
              * Format: uuid
              */
             owner_id: string;
+            /**
+             * Prevent Paste
+             * @default false
+             */
+            prevent_paste: boolean;
+            /**
+             * Require Io Explanation
+             * @default false
+             */
+            require_io_explanation: boolean;
             /**
              * Start Time
              * Format: date-time
@@ -2481,8 +2941,100 @@ export interface components {
             students: components["schemas"]["StudentStatistics"][];
             submissions: components["schemas"]["SubmissionSummary"];
         };
+        /** ExamStudentProblemDetailResponse */
+        ExamStudentProblemDetailResponse: {
+            /** Description Saved At */
+            description_saved_at?: string | null;
+            /**
+             * Exam Id
+             * Format: uuid
+             */
+            exam_id: string;
+            /**
+             * Input Description
+             * @default
+             */
+            input_description: string;
+            /** Latest Run */
+            latest_run?: {
+                [key: string]: unknown;
+            } | null;
+            /** Latest Submission */
+            latest_submission?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Output Description
+             * @default
+             */
+            output_description: string;
+            /**
+             * Problem Id
+             * Format: uuid
+             */
+            problem_id: string;
+            /**
+             * Problem Title
+             * @default
+             */
+            problem_title: string;
+            /**
+             * Runs
+             * @default []
+             */
+            runs: {
+                [key: string]: unknown;
+            }[];
+            /** Session Ids */
+            session_ids: string[];
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Timeline */
+            timeline: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** ExamStudentRunDetailResponse */
+        ExamStudentRunDetailResponse: {
+            /** Code Available */
+            code_available: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Execution Memory Kb */
+            execution_memory_kb?: number | null;
+            /** Execution Time Ms */
+            execution_time_ms?: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Source Code */
+            source_code?: string | null;
+            /** Status */
+            status: string;
+            /** Testcase Results */
+            testcase_results: {
+                [key: string]: unknown;
+            };
+            /** Verdict */
+            verdict?: string | null;
+        };
         /** ExamUpdateRequest */
         ExamUpdateRequest: {
+            /** Ai Assistance Enabled */
+            ai_assistance_enabled?: boolean | null;
             /** Allow View Result After */
             allow_view_result_after?: boolean | null;
             /** Description */
@@ -2491,10 +3043,48 @@ export interface components {
             duration_minutes?: number | null;
             /** End Time */
             end_time?: string | null;
+            /** Fullscreen Required */
+            fullscreen_required?: boolean | null;
+            /** Mode */
+            mode?: ("PRACTICE" | "EXAM") | null;
+            /** Observe Focus Events */
+            observe_focus_events?: boolean | null;
+            /** Prevent Paste */
+            prevent_paste?: boolean | null;
+            /** Require Io Explanation */
+            require_io_explanation?: boolean | null;
             /** Start Time */
             start_time?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /** FocusBatch */
+        FocusBatch: {
+            /** Events */
+            events: components["schemas"]["FocusEvent"][];
+        };
+        /** FocusEvent */
+        FocusEvent: {
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "FULLSCREEN_ENTER" | "FULLSCREEN_EXIT" | "WINDOW_LEFT" | "WINDOW_RETURNED" | "FULLSCREEN_UNAVAILABLE" | "EXAM_PAGE_LEFT" | "EXAM_PAGE_RETURNED";
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2690,6 +3280,34 @@ export interface components {
             total: number;
             /** Transactions */
             transactions: components["schemas"]["PointTransactionItem"][];
+        };
+        /** PracticeFocusBatch */
+        PracticeFocusBatch: {
+            /** Events */
+            events: components["schemas"]["PracticeFocusEvent"][];
+        };
+        /** PracticeFocusEvent */
+        PracticeFocusEvent: {
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "FULLSCREEN_ENTER" | "FULLSCREEN_EXIT" | "WINDOW_LEFT" | "WINDOW_RETURNED" | "FULLSCREEN_UNAVAILABLE";
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
         };
         /** ProblemCreateRequest */
         ProblemCreateRequest: {
@@ -2996,6 +3614,8 @@ export interface components {
         };
         /** SessionResponse */
         SessionResponse: {
+            /** Assignment Class Id */
+            assignment_class_id?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -3215,6 +3835,8 @@ export interface components {
         };
         /** StartPracticeSessionRequest */
         StartPracticeSessionRequest: {
+            /** Class Id */
+            class_id?: string | null;
             /** Language */
             language: string;
             /**
@@ -3452,48 +4074,58 @@ export interface components {
         };
         /** TeacherSubmissionCase */
         TeacherSubmissionCase: {
+            /** Actual Output Note */
+            actual_output_note?: string | null;
+            /** Execution Time Ms */
+            execution_time_ms?: number | null;
+            /** Expected Output */
+            expected_output?: string | null;
+            /** Input */
+            input?: string | null;
+            /** Is Sample */
+            is_sample: boolean;
+            /** Memory Used Kb */
+            memory_used_kb?: number | null;
+            /** Order Index */
+            order_index: number;
+            /** Passed */
+            passed?: boolean | null;
+            /** Stderr */
+            stderr?: string | null;
+            /** Stdout */
+            stdout?: string | null;
             /**
              * Testcase Id
              * Format: uuid
              */
             testcase_id: string;
-            /** Order Index */
-            order_index: number;
-            /** Is Sample */
-            is_sample: boolean;
             /** Verdict */
             verdict?: string | null;
-            /** Passed */
-            passed?: boolean | null;
-            /** Execution Time Ms */
-            execution_time_ms?: number | null;
-            /** Memory Used Kb */
-            memory_used_kb?: number | null;
-            /** Input */
-            input?: string | null;
-            /** Expected Output */
-            expected_output?: string | null;
-            /** Stdout */
-            stdout?: string | null;
-            /** Stderr */
-            stderr?: string | null;
-            /** Actual Output Note */
-            actual_output_note?: string | null;
         };
         /** TeacherSubmissionDetailResponse */
         TeacherSubmissionDetailResponse: {
+            /** Cases */
+            cases: components["schemas"]["TeacherSubmissionCase"][];
+            /** Code Available */
+            code_available: boolean;
+            /** Compile Error Message */
+            compile_error_message?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description Saved At */
+            description_saved_at?: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            /**
-             * Student Id
-             * Format: uuid
-             */
-            student_id: string;
-            /** Student Name */
-            student_name: string;
+            /** Input Description */
+            input_description: string;
+            /** Output Description */
+            output_description: string;
             /**
              * Problem Id
              * Format: uuid
@@ -3501,6 +4133,8 @@ export interface components {
             problem_id: string;
             /** Problem Title */
             problem_title: string;
+            /** Score */
+            score?: number | null;
             /**
              * Session Id
              * Format: uuid
@@ -3511,33 +4145,21 @@ export interface components {
              * Format: uuid
              */
             snapshot_id: string;
-            /** Source Code */
-            source_code?: string | null;
-            /** Code Available */
-            code_available: boolean;
             /** Source */
             source: string;
+            /** Source Code */
+            source_code?: string | null;
             /** Status */
             status: string;
+            /**
+             * Student Id
+             * Format: uuid
+             */
+            student_id: string;
+            /** Student Name */
+            student_name: string;
             /** Verdict */
             verdict?: string | null;
-            /** Score */
-            score?: number | null;
-            /** Compile Error Message */
-            compile_error_message?: string | null;
-            /** Input Description */
-            input_description: string;
-            /** Output Description */
-            output_description: string;
-            /** Description Saved At */
-            description_saved_at?: string | null;
-            /** Cases */
-            cases: components["schemas"]["TeacherSubmissionCase"][];
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /** TestCaseCreate */
         TestCaseCreate: {
@@ -4835,6 +5457,137 @@ export interface operations {
             };
         };
     };
+    class_assignments_api_v1_classes__class_id__assignments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassAssignmentListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    class_assignment_progress_api_v1_classes__class_id__assignments__problem_id__progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassAssignmentProgressResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_class_assignment_settings_api_v1_classes__class_id__assignments__problem_id__settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassAssignmentSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_class_assignment_settings_api_v1_classes__class_id__assignments__problem_id__settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassAssignmentSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassAssignmentSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_attention_api_v1_classes__class_id__attention_get: {
         parameters: {
             query?: {
@@ -5540,6 +6293,35 @@ export interface operations {
             };
         };
     };
+    delete_exam_api_v1_exams__exam_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_exam_api_v1_exams__exam_id__patch: {
         parameters: {
             query?: never;
@@ -5694,6 +6476,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_exam_focus_api_v1_exams__exam_id__focus_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {
@@ -5867,6 +6680,37 @@ export interface operations {
             };
         };
     };
+    reopen_exam_api_v1_exams__exam_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     exam_statistics_api_v1_exams__exam_id__statistics_get: {
         parameters: {
             query?: never;
@@ -5885,6 +6729,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExamStatisticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exam_student_problem_detail_api_v1_exams__exam_id__students__student_id__problems__problem_id__detail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+                student_id: string;
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamStudentProblemDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exam_student_run_detail_api_v1_exams__exam_id__students__student_id__problems__problem_id__runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+                student_id: string;
+                problem_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExamStudentRunDetailResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5950,6 +6861,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_class_assignment_settings_api_v1_my_classes__class_id__assignments__problem_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                class_id: string;
+                problem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassAssignmentSettingsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6326,6 +7269,72 @@ export interface operations {
             };
         };
     };
+    ai_chat_history_api_v1_my_exam_sessions__session_id__ai_chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChatHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_chat_ask_api_v1_my_exam_sessions__session_id__ai_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIChatAskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChatExchangeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     end_exam_session_api_v1_my_exam_sessions__session_id__end_post: {
         parameters: {
             query?: never;
@@ -6411,6 +7420,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_exam_focus_api_v1_my_exams__exam_id__focus_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -6702,6 +7746,41 @@ export interface operations {
             };
         };
     };
+    record_practice_focus_api_v1_my_practice_sessions__session_id__focus_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeFocusBatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_submissions_api_v1_my_submissions_get: {
         parameters: {
             query?: {
@@ -6761,6 +7840,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_tasks_api_v1_my_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

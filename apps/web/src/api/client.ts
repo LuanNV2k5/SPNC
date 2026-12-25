@@ -48,3 +48,16 @@ export async function call<T>(p: Promise<FetchResult<T>>): Promise<T> {
   if (response.ok) return data as T;
   throw fromBody(response.status, error, response.headers.get("X-Request-ID") ?? "");
 }
+
+/** Authenticated JSON call for endpoints added before the checked-in OpenAPI snapshot is regenerated. */
+export async function requestJson<T>(path: string, method: "GET" | "POST", body?: unknown): Promise<T> {
+  const response = await authFetch(new Request(path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }));
+  const requestId = response.headers.get("X-Request-ID") ?? "";
+  const data: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) throw fromBody(response.status, data, requestId);
+  return data as T;
+}

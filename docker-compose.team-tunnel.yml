@@ -1,0 +1,12 @@
+# Optional one-off public link for a local team demo.
+# The tunnel joins the Compose network and forwards only to the web reverse proxy;
+# database, Redis, object storage and Docker are not published through this service.
+# Quick Tunnel URLs are temporary and should only be used with synthetic demo data.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--url", "http://web:8080"]
+    depends_on:
+      web:
+        condition: service_started

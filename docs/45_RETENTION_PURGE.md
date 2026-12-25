@@ -45,6 +45,7 @@ PostgreSQL stays the academic source of truth; the purge only removes data the p
 | Data class | Table / store | Retention today | Proposed (D1) |
 |---|---|---|---|
 | Raw trace events | `trace_events` | none | **purge** after `retention_days` (default 180) |
+| Student AI tutor chat | `ai_chat_exchanges` | none | **purge** with the owning session's trace after `retention_days` |
 | Scratchpad revisions | `scratchpad_revisions` | none | **purge** with trace |
 | Checkpoint snapshots + blobs (unreferenced) | `code_snapshots`, MinIO | none | **purge** with trace |
 | Snapshots behind a run, submission or final code | `code_snapshots`, MinIO | none | keep (FK `RESTRICT`, academic evidence) |
@@ -72,11 +73,12 @@ A coding session is **eligible** when all hold:
 ### 3.2 What a purge of one session does (D2, D6)
 In one transaction per batch, with the session rows locked `FOR UPDATE SKIP LOCKED`:
 1. `DELETE FROM trace_events WHERE session_id = …`;
-2. `DELETE FROM scratchpad_revisions WHERE session_id = …`;
-3. `DELETE FROM code_snapshots WHERE session_id = … AND id` not referenced by `runs`, `submissions` or `coding_sessions.final_code_snapshot_id` — collecting their `object_key`s;
-4. `UPDATE coding_sessions SET trace_purged_at = now()`;
-5. one `audit_logs` row per batch (D5);
-6. **commit**.
+2. `DELETE FROM ai_chat_exchanges WHERE session_id = …`;
+3. `DELETE FROM scratchpad_revisions WHERE session_id = …`;
+4. `DELETE FROM code_snapshots WHERE session_id = … AND id` not referenced by `runs`, `submissions` or `coding_sessions.final_code_snapshot_id` — collecting their `object_key`s;
+5. `UPDATE coding_sessions SET trace_purged_at = now()`;
+6. one `audit_logs` row per batch (D5);
+7. **commit**.
 
 After the commit, each collected `object_key` that **no remaining `code_snapshots` row references** is deleted from storage. A failed blob delete is counted and logged; the blob is now an unreferenced orphan and the existing orphan sweep (docs/39 D2) removes it later. Metadata never points at a deleted blob: rows go first, blobs only after the commit and only when unreferenced.
 

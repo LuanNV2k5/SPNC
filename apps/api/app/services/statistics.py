@@ -7,7 +7,7 @@ Definitions:
 - judged submission: status COMPLETED (FAILED_INTERNAL is excluded from scores and ratios).
 - class score of a student: mean over problems of the best judged percentage
   (score / judge_result.score_base * 100); null when the student has no judged submission.
-- exam score of a student: ExamParticipation.total_score (D5, best per problem); distribution
+- exam score of a student: ExamParticipation.total_score (D5, latest judged submission per problem); distribution
   as a percentage of the exam maximum (sum of ExamProblem.max_score), participants only.
 - distribution: 10 buckets of 10 points over 0-100 %; 100 % falls in the last bucket.
 """

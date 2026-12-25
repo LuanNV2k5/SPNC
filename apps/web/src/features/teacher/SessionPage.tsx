@@ -86,6 +86,7 @@ export function SessionPage() {
   const live = useLive();
   useEffect(() => live.watch(classId), [live, classId]);
   const [progress, setProgress] = useState<[number, number] | null>(null);
+  const [eventFilter, setEventFilter] = useState("ALL");
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
   const q = useQuery({
@@ -138,7 +139,12 @@ export function SessionPage() {
   }
   if (!timeline || !replay) return <ErrorAlert error={q.error} />;
   const s = timeline.session;
-  const nearby = events.slice(Math.max(0, at - 40), at + 40);
+  const nearby = eventFilter === "ALL" ? events.slice(Math.max(0, at - 40), at + 40) : events.filter((event) =>
+    eventFilter === "RUN" ? event.event_type.startsWith("RUN_") :
+    eventFilter === "SUBMIT" ? event.event_type === "SUBMISSION_CREATED" :
+    eventFilter === "IO" ? event.event_type === "STUDENT_IO_DESCRIPTION_SAVED" :
+    event.event_type === "EDITOR_CHANGED");
+
   const verified = Object.values(checks);
   const descriptionAtPosition = [...events].reverse().find(
     (event) => event.sequence_number <= at && event.event_type === "STUDENT_IO_DESCRIPTION_SAVED",
@@ -210,6 +216,11 @@ export function SessionPage() {
               )}
             </div>
             <div className="flex justify-between"><h3 className="font-semibold">{tt.session.events}</h3><span className="text-sm text-slate-500">{events.length} sự kiện</span></div>
+            <label className="flex items-center gap-3 text-sm">Lọc mốc
+              <select aria-label="Lọc mốc" className="rounded-lg border p-2" value={eventFilter} onChange={(event) => setEventFilter(event.target.value)}>
+                <option value="ALL">Tất cả quanh vị trí phát lại</option><option value="RUN">Chạy thử</option><option value="SUBMIT">Nộp bài</option><option value="IO">Sửa mô tả đầu vào/đầu ra</option><option value="EDIT">Sửa code</option>
+              </select><span>{nearby.length} mốc hiển thị</span>
+            </label>
             <div className="h-[260px] overflow-auto">
               <table className="w-full text-left text-sm" data-testid="event-list"><tbody>
                   {nearby.length === 0 && (

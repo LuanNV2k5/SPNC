@@ -1,4 +1,5 @@
 import { api, call, type Schemas } from "../../api/client";
+import { rawJson } from "../../api/auth";
 import type { ReplayEvent } from "../../trace";
 
 export type Klass = Schemas["ClassResponse"];
@@ -12,6 +13,20 @@ export type SignalStatus = "NEW" | "ACKNOWLEDGED" | "DISMISSED";
 export type Exam = Schemas["ExamResponse"];
 export type ExamAssignment = { id: string; exam_id: string; class_id: string; created_at: string };
 export type ExamProblem = { id: string; exam_id: string; problem_id: string; order_index: number; max_score: number };
+export type ClassAssignmentProgress = {
+  problem_id: string; title: string; due_at: string | null; points_possible: number;
+  student_count: number; submitted_count: number; passed_all_count: number; in_progress_count: number; not_started_count: number;
+  students: Array<{ student_id: string; username: string; full_name: string | null; state: string; submission_id: string | null;
+    session_id: string | null; submitted_at: string | null; score: number | null; score_possible: number; passed_tests: number;
+    total_tests: number; run_count: number; fullscreen_exit_count: number }>;
+};
+export type ClassAssignmentSettings = { class_id: string; problem_id: string; title: string; due_at: string | null;
+  points_possible: number; prevent_paste: boolean; fullscreen_required: boolean; allow_failed_submission: boolean; allow_submit_without_run: boolean };
+
+export const listClassAssignments = (class_id: string) => call(api.GET("/api/v1/classes/{class_id}/assignments", { params: { path: { class_id } } }));
+export const getClassAssignmentSettings = (class_id: string, problem_id: string) => call(api.GET("/api/v1/classes/{class_id}/assignments/{problem_id}/settings", { params: { path: { class_id, problem_id } } }));
+export const updateClassAssignmentSettings = (class_id: string, problem_id: string, body: Omit<ClassAssignmentSettings, "class_id" | "problem_id" | "title">) =>
+  call(api.PATCH("/api/v1/classes/{class_id}/assignments/{problem_id}/settings", { params: { path: { class_id, problem_id } }, body }));
 
 /** Every teacher query key starts with "t" so a resync can refetch them all (docs/47 §3.4). */
 export const keys = {
@@ -44,7 +59,9 @@ export const attachExamProblem = (exam_id: string, problem_id: string, order_ind
 export const detachExamProblem = (exam_id: string, problem_id: string) => call(api.DELETE("/api/v1/exams/{exam_id}/problems/{problem_id}", { params: { path: { exam_id, problem_id } } }));
 export const publishExam = (exam_id: string) => call(api.POST("/api/v1/exams/{exam_id}/publish", { params: { path: { exam_id } } }));
 export const cancelExam = (exam_id: string, reason: string) => call(api.POST("/api/v1/exams/{exam_id}/cancel", { params: { path: { exam_id } }, body: { reason } }));
-export const getExamObservation = (exam_id: string, page = 1) => call(api.GET("/api/v1/exams/{exam_id}/observation", { params: { path: { exam_id }, query: { page, size: 20 } } }));
+export const deleteExam = (exam_id: string) => rawJson<void>(`/api/v1/exams/${exam_id}`, { method: "DELETE", auth: true });
+export const reopenExam = (exam_id: string) => rawJson<Exam>(`/api/v1/exams/${exam_id}/reopen`, { method: "POST", auth: true });
+export const getExamObservation = (exam_id: string, page = 1, size = 100) => call(api.GET("/api/v1/exams/{exam_id}/observation", { params: { path: { exam_id }, query: { page, size } } }));
 
 const cs = (class_id: string, student_id: string) => ({ class_id, student_id });
 

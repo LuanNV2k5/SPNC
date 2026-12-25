@@ -33,6 +33,16 @@ def cancel_exam(req: ExamCancelRequest, exam_id: uuid.UUID = Path(...), db: Sess
     return exam
 
 
+@router.post("/exams/{exam_id}/reopen", response_model=ExamResponse, tags=["exams"],
+             summary="Reopen a cancelled exam as DRAFT so its owner can edit and publish it again")
+def reopen_exam(exam_id: uuid.UUID = Path(...), db: Session = Depends(get_db),
+                current_user: User = Depends(require_teacher)):
+    exam = svc.reopen_exam(db, current_user, exam_id)
+    db.commit()
+    db.refresh(exam)
+    return exam
+
+
 @router.post("/my/exams/{exam_id}/finalize", response_model=ParticipationResponse, tags=["participations"],
              summary="[P10-E03] Finish my exam: IN_PROGRESS -> COMPLETED (Student)")
 def finalize_exam(exam_id: uuid.UUID = Path(...), db: Session = Depends(get_db),

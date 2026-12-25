@@ -81,6 +81,38 @@ def publish_exam(db: Session, owner: User, exam_id: uuid.UUID) -> Exam:
     return exam
 
 
+def reopen_exam(db: Session, owner: User, exam_id: uuid.UUID) -> Exam:
+    """Return an owner-cancelled exam to DRAFT so its schedule/config can be corrected and published again.
+
+    Existing completed/expired participations and their evidence are retained. Participations that
+    were changed to CANCELLED by cancel_exam are reset to NOT_STARTED so students can join again.
+    The audit log remains the permanent record of the cancellation and reopening.
+    """
+    exam = _owned_exam(db, owner, exam_id)
+    if _value(exam.status) != ExamStatus.CANCELLED.value:
+        raise HTTPException(status_code=409, detail=_error("EXAM_NOT_CANCELLED", "Only a cancelled exam can be reopened"))
+
+    previous_reason = exam.cancel_reason
+    previous_cancelled_at = exam.cancelled_at.isoformat() if exam.cancelled_at else None
+    for participation in db.scalars(select(ExamParticipation).where(and_(
+        ExamParticipation.exam_id == exam.id,
+        ExamParticipation.status == ParticipationStatus.CANCELLED.value,
+    )).with_for_update()).all():
+        participation.status = ParticipationStatus.NOT_STARTED.value
+        participation.completed_at = None
+        participation.expired_at = None
+
+    exam.status = ExamStatus.DRAFT.value
+    exam.cancelled_at = None
+    exam.cancelled_by = None
+    exam.cancel_reason = None
+    db.add(AuditLog(actor_id=owner.id, action="EXAM_REOPENED", target_type="EXAM", target_id=str(exam.id),
+                    metadata_payload={"previous_cancel_reason": previous_reason,
+                                      "previous_cancelled_at": previous_cancelled_at}))
+    db.flush()
+    return exam
+
+
 # ---------------------------------------------------------------------------
 # Student finalize
 # ---------------------------------------------------------------------------
@@ -268,41 +300,10 @@ def _end_due_exams(db: Session, now: datetime) -> Tuple[int, List[uuid.UUID]]:
     return ended, submissions
 
 
-def _expire_overdue_participants(db: Session, now: datetime) -> List[uuid.UUID]:
-    """docs/38 D7: in a running exam, a participant whose own duration ran out is finalized like a timeout."""
-    submissions = []
-    rows = db.execute(
-        select(ExamParticipation.id, ExamParticipation.exam_id).join(Exam, Exam.id == ExamParticipation.exam_id)
-        .where(and_(
-            Exam.status == ExamStatus.ONGOING.value,
-            Exam.duration_minutes.isnot(None),
-            ExamParticipation.status == ParticipationStatus.IN_PROGRESS.value,
-            ExamParticipation.started_at.isnot(None),
-        ))
-    ).all()
-    for participation_id, exam_id in rows:
-        exam = db.get(Exam, exam_id)
-        participation = db.get(ExamParticipation, participation_id)
-        if participant_deadline(exam, participation) > now:
-            continue
-        try:
-            new_ids = expire_participation(db, exam, participation_id)
-            db.commit()
-        except Exception:
-            db.rollback()
-            logger.exception(f"Duration finalization failed for participation {participation_id}")
-            continue
-        for sid in new_ids:
-            judge_queue.enqueue_submission(sid)
-        submissions.extend(new_ids)
-    return submissions
-
-
 def run_tick(db: Session, now: Optional[datetime] = None) -> dict:
     """One idempotent scheduler pass. An exam whose whole window passed while the scheduler was
     down goes SCHEDULED -> ONGOING -> ENDED within the same tick."""
     now = now or _now()
     started = _start_due_exams(db, now)
-    submissions = _expire_overdue_participants(db, now)
     ended, at_end = _end_due_exams(db, now)
-    return {"started": started, "ended": ended, "auto_submissions": submissions + at_end}
+    return {"started": started, "ended": ended, "auto_submissions": at_end}

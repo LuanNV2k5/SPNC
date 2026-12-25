@@ -9,10 +9,15 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import HTTPException
+from sqlalchemy import and_, exists, select
 from sqlalchemy.orm import Session
 
 from app.core import metrics
-from app.models.exam import ExamStatus, ParticipationStatus
+from app.models.exam import Exam, ExamAssignment, ExamParticipation, ExamProblem, ExamStatus, ParticipationStatus
+from app.models.class_org import Class, ClassMembership
+from app.models.problem import Problem
+from app.models.run_submit import Run, Submission
+from app.models.trace import CodeSnapshot, TraceEvent
 from app.models.session import CodingSession, SessionStatus
 from app.models.user import User
 from app.repositories import observation as repo
@@ -179,9 +184,28 @@ def get_exam_observation(db: Session, teacher: User, exam_id: uuid.UUID, skip: i
     sessions_by_part = repo.exam_sessions_by_participation(db, [p.id for p in participations.values()])
     all_session_ids = [s.id for ss in sessions_by_part.values() for s in ss]
     submitted = repo.submitted_problems(db, all_session_ids)
+    problem_definitions = repo.exam_problems(db, exam_id)
+    judged_submissions = repo.judged_exam_submissions(db, all_session_ids)
+    latest_judged = {}
+    for submission in judged_submissions:
+        latest_judged[(submission.student_id, submission.problem_id)] = submission
     signals = repo.signal_counts(db, all_session_ids)
     runs = repo.run_counts(db, all_session_ids)
     activity = repo.latest_activity(db, all_session_ids)
+    io_description_counts: dict[uuid.UUID, int] = {}
+    if all_session_ids:
+        session_students = {}
+        for student_id, participation in participations.items():
+            for session in sessions_by_part.get(participation.id, []):
+                session_students[session.id] = student_id
+        io_events = db.execute(select(TraceEvent.session_id).where(and_(
+            TraceEvent.session_id.in_(all_session_ids),
+            TraceEvent.event_type == "STUDENT_IO_DESCRIPTION_SAVED",
+        ))).all()
+        for (session_id,) in io_events:
+            student_id = session_students.get(session_id)
+            if student_id is not None:
+                io_description_counts[student_id] = io_description_counts.get(student_id, 0) + 1
     now = datetime.now(timezone.utc)
 
     items = []
@@ -189,6 +213,16 @@ def get_exam_observation(db: Session, teacher: User, exam_id: uuid.UUID, skip: i
         p = participations.get(u.id)
         sessions = sessions_by_part.get(p.id, []) if p else []
         active = next((s for s in sessions if _value(s.status) == SessionStatus.ACTIVE.value), None)
+        problem_progress = []
+        for problem in problem_definitions:
+            latest = latest_judged.get((u.id, problem.problem_id))
+            problem_progress.append({
+                "problem_id": problem.problem_id,
+                "opened": any(session.problem_id == problem.problem_id for session in sessions),
+                "latest_score": latest.score if latest else None,
+                "max_score": problem.max_score,
+                "judged_at": latest.created_at if latest else None,
+            })
         items.append({
             "student_id": u.id,
             "username": u.username,
@@ -196,7 +230,10 @@ def get_exam_observation(db: Session, teacher: User, exam_id: uuid.UUID, skip: i
             "participation_status": _derived_participation_status(exam, p, now),
             "started_at": p.started_at if p else None,
             "completed_at": p.completed_at if p else None,
+            "latest_activity_at": max((activity[s.id] for s in sessions if activity.get(s.id) is not None), default=None),
+            "run_count": sum(runs.get(s.id, 0) for s in sessions),
             "submitted_problem_count": len(set().union(*(submitted.get(s.id, set()) for s in sessions))),
+            "problem_progress": problem_progress,
             "current_session": {
                 "id": active.id,
                 "problem_id": active.problem_id,
@@ -205,5 +242,126 @@ def get_exam_observation(db: Session, teacher: User, exam_id: uuid.UUID, skip: i
                 "run_count": runs.get(active.id, 0),
             } if active else None,
             "signal_count": sum(signals.get(s.id, 0) for s in sessions),
+            "io_description_save_count": io_description_counts.get(u.id, 0),
         })
     return exam, items, total
+
+
+def get_exam_student_problem_detail(db: Session, teacher: User, exam_id: uuid.UUID,
+                                    student_id: uuid.UUID, problem_id: uuid.UUID) -> dict:
+    """Exam-owner view of one assigned student's problem activity and latest run/submission."""
+    exam = auth.authorize_exam(db, teacher, exam_id)
+    enrolled = db.scalar(select(exists(select(ClassMembership.id)
+        .join(Class, Class.id == ClassMembership.class_id)
+        .join(ExamAssignment, ExamAssignment.class_id == Class.id)
+        .where(and_(ExamAssignment.exam_id == exam_id, Class.owner_id == teacher.id,
+                    ClassMembership.student_id == student_id, ClassMembership.is_active == True)))))
+    if not enrolled:
+        raise HTTPException(status_code=404, detail=_error("STUDENT_NOT_IN_EXAM", "Student is not enrolled in this exam"))
+    attached = db.scalar(select(exists(select(ExamProblem.id).where(
+        ExamProblem.exam_id == exam_id, ExamProblem.problem_id == problem_id))))
+    if not attached:
+        raise HTTPException(status_code=404, detail=_error("PROBLEM_NOT_IN_EXAM", "Problem is not part of this exam"))
+    participation = db.scalar(select(ExamParticipation).where(
+        ExamParticipation.exam_id == exam_id, ExamParticipation.student_id == student_id))
+    if not participation:
+        return {"exam_id": exam_id, "student_id": student_id, "problem_id": problem_id,
+                "session_ids": [], "timeline": [], "runs": [], "latest_run": None, "latest_submission": None,
+                "input_description": "", "output_description": "", "description_saved_at": None}
+
+    sessions = list(db.scalars(select(CodingSession).where(
+        CodingSession.exam_participation_id == participation.id, CodingSession.problem_id == problem_id
+    ).order_by(CodingSession.opened_at, CodingSession.id)).all())
+    session_ids = [session.id for session in sessions]
+    problem_runs = list(db.scalars(select(Run).where(Run.session_id.in_(session_ids))
+                                   .order_by(Run.created_at, Run.id)).all()) if session_ids else []
+    events = list(db.scalars(select(TraceEvent).where(TraceEvent.session_id.in_(session_ids))
+                             .order_by(TraceEvent.server_timestamp.desc(), TraceEvent.sequence_number.desc())
+                             .limit(300)).all()) if session_ids else []
+    events.reverse()
+    timeline = [{"id": event.id, "session_id": event.session_id, "event_type": _value(event.event_type),
+                 "occurred_at": event.server_timestamp,
+                 "verdict": (event.payload or {}).get("verdict")}
+                for event in events]
+    latest_event = db.scalar(select(TraceEvent).where(and_(
+        TraceEvent.session_id.in_(session_ids),
+        TraceEvent.event_type == "STUDENT_IO_DESCRIPTION_SAVED",
+    )).order_by(TraceEvent.server_timestamp.desc(), TraceEvent.sequence_number.desc()).limit(1)) if session_ids else None
+    input_description = (latest_event.payload or {}).get("input_description", "") if latest_event else ""
+    output_description = (latest_event.payload or {}).get("output_description", "") if latest_event else ""
+
+    latest_run = db.scalar(select(Run).where(Run.session_id.in_(session_ids))
+                            .order_by(Run.created_at.desc(), Run.id.desc()).limit(1)) if session_ids else None
+    run_detail = None
+    if latest_run:
+        snapshot = db.get(CodeSnapshot, latest_run.snapshot_id)
+        available = bool(snapshot and storage_adapter.exists_code_snapshot(snapshot.object_key))
+        run_detail = {
+            "id": latest_run.id, "session_id": latest_run.session_id,
+            "created_at": latest_run.created_at, "status": _value(latest_run.status),
+            "verdict": _value(latest_run.verdict) if latest_run.verdict else None,
+            "execution_time_ms": latest_run.execution_time_ms,
+            "execution_memory_kb": latest_run.execution_memory_kb,
+            "testcase_results": latest_run.testcase_results or {},
+            "source_code": storage_adapter.download_code_snapshot(snapshot.object_key) if available else None,
+            "code_available": available,
+        }
+    latest_submission = db.scalar(select(Submission).where(Submission.session_id.in_(session_ids))
+                                  .order_by(Submission.created_at.desc(), Submission.id.desc()).limit(1)) if session_ids else None
+    submission_detail = None
+    if latest_submission:
+        judged = latest_submission.judge_result or {}
+        cases = judged.get("testcases", []) if isinstance(judged, dict) else []
+        submission_detail = {
+            "created_at": latest_submission.created_at,
+            "status": _value(latest_submission.status),
+            "verdict": _value(latest_submission.verdict) if latest_submission.verdict else None,
+            "score": latest_submission.score,
+            "passed_count": judged.get("passed_count"),
+            "total_count": judged.get("total_count"),
+            "testcases": [{"passed": case.get("passed"), "verdict": case.get("verdict"),
+                           "execution_time_ms": case.get("execution_time_ms"),
+                           "memory_used_kb": case.get("memory_used_kb")} for case in cases if isinstance(case, dict)],
+        }
+    problem = db.get(Problem, problem_id)
+    return {"exam_id": exam.id, "student_id": student_id, "problem_id": problem_id,
+            "problem_title": problem.title if problem else "", "session_ids": session_ids,
+            "timeline": timeline,
+            "runs": [{"id": run.id, "created_at": run.created_at, "status": _value(run.status),
+                      "verdict": _value(run.verdict) if run.verdict else None,
+                      "execution_time_ms": run.execution_time_ms} for run in problem_runs],
+            "latest_run": run_detail, "latest_submission": submission_detail,
+            "input_description": input_description, "output_description": output_description,
+            "description_saved_at": latest_event.server_timestamp if latest_event else None}
+
+
+def get_exam_student_run_detail(db: Session, teacher: User, exam_id: uuid.UUID,
+                                student_id: uuid.UUID, problem_id: uuid.UUID,
+                                run_id: uuid.UUID) -> dict:
+    """Read one run only when it belongs to this student's assigned exam problem."""
+    auth.authorize_exam(db, teacher, exam_id)
+    enrolled = db.scalar(select(exists(select(ClassMembership.id)
+        .join(Class, Class.id == ClassMembership.class_id)
+        .join(ExamAssignment, ExamAssignment.class_id == Class.id)
+        .where(and_(ExamAssignment.exam_id == exam_id, Class.owner_id == teacher.id,
+                    ClassMembership.student_id == student_id, ClassMembership.is_active == True)))))
+    if not enrolled:
+        raise HTTPException(status_code=404, detail=_error("STUDENT_NOT_IN_EXAM", "Student is not enrolled in this exam"))
+    row = db.execute(select(Run, CodingSession).join(CodingSession, CodingSession.id == Run.session_id)
+        .join(ExamParticipation, ExamParticipation.id == CodingSession.exam_participation_id)
+        .where(and_(Run.id == run_id, CodingSession.student_id == student_id,
+                    CodingSession.problem_id == problem_id, CodingSession.is_exam_context == True,
+                    ExamParticipation.exam_id == exam_id))).first()
+    if not row:
+        raise HTTPException(status_code=404, detail=_error("RUN_NOT_FOUND", "Run does not belong to this exam student and problem"))
+    run, _session = row
+    snapshot = db.get(CodeSnapshot, run.snapshot_id)
+    available = bool(snapshot and storage_adapter.exists_code_snapshot(snapshot.object_key))
+    return {
+        "id": run.id, "session_id": run.session_id, "created_at": run.created_at,
+        "status": _value(run.status), "verdict": _value(run.verdict) if run.verdict else None,
+        "execution_time_ms": run.execution_time_ms, "execution_memory_kb": run.execution_memory_kb,
+        "testcase_results": run.testcase_results or {},
+        "source_code": storage_adapter.download_code_snapshot(snapshot.object_key) if available else None,
+        "code_available": available,
+    }
