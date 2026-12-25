@@ -20,6 +20,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "../features/auth/AuthContext";
+import { ExamFocusGuard } from "../features/studentExam/ExamFocusGuard";
+import { PracticeFocusGuard } from "../features/practice/PracticeFocusGuard";
 import { StudentHomePage } from "../features/practice/StudentHomePage";
 import { t, tt } from "../i18n/vi";
 
@@ -32,6 +34,12 @@ export function RequireAuth() {
   if (status === "unavailable") return <main className="flex min-h-svh items-center justify-center p-6"><div className="max-w-md space-y-4 text-center" role="alert"><h1 className="text-xl font-semibold">Chưa thể khôi phục phiên đăng nhập</h1><p className="text-sm text-slate-600">Kết nối hoặc máy chủ đang tạm thời không khả dụng. Vui lòng thử lại.</p><button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-white" onClick={() => void restore()}>Thử lại</button></div></main>;
   if (status === "anonymous" || !user) return <Navigate to="/login" replace />;
   if (user.force_password_change && location.pathname !== "/change-password") return <Navigate to="/change-password" replace />;
+  return <Outlet />;
+}
+
+export function RequireStudentRole() {
+  const { user } = useAuth();
+  if (user?.role !== "STUDENT") return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
@@ -114,7 +122,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="spnc-app-shell">
+    <div className={user?.role === "STUDENT" ? "spnc-app-shell spnc-student-shell" : user?.role === "TEACHER" ? "spnc-app-shell spnc-teacher-shell" : "spnc-app-shell"}>
       {mobileOpen && <button className="spnc-sidebar-backdrop" aria-label="Đóng menu điều hướng" onClick={() => setMobileOpen(false)} />}
       {mobileOpen && (
         <section className="spnc-mobile-panel" aria-label="Điều hướng tài khoản">
@@ -171,7 +179,7 @@ export function AppLayout() {
             </div>
           </details>
         </header>
-        <main className="spnc-content"><div className="page-shell" ref={pageShellRef}><Outlet /></div></main>
+        <ExamFocusGuard /><PracticeFocusGuard /><main className="spnc-content"><div className="page-shell" ref={pageShellRef}><Outlet /></div></main>
       </div>
     </div>
   );

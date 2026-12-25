@@ -7,7 +7,7 @@ from sqlalchemy import and_, case, cast, desc, exists, func, literal, select, St
 from sqlalchemy.orm import Session, aliased
 
 from app.models.class_org import ClassMembership
-from app.models.exam import Exam, ExamAssignment, ExamParticipation
+from app.models.exam import Exam, ExamAssignment, ExamParticipation, ExamProblem
 from app.models.observation import AttentionSignal, SignalStatus
 from app.models.problem import Problem
 from app.models.run_submit import Run, Submission
@@ -247,6 +247,23 @@ def exam_participations(db: Session, exam_id: uuid.UUID, student_ids: List[uuid.
         ExamParticipation.exam_id == exam_id, ExamParticipation.student_id.in_(student_ids)
     ))).all()
     return {p.student_id: p for p in rows}
+
+
+def exam_problems(db: Session, exam_id: uuid.UUID) -> List[ExamProblem]:
+    return list(db.scalars(select(ExamProblem).where(ExamProblem.exam_id == exam_id)
+                           .order_by(ExamProblem.order_index, ExamProblem.id)).all())
+
+
+def judged_exam_submissions(db: Session, session_ids: List[uuid.UUID]) -> List[Submission]:
+    if not session_ids:
+        return []
+    return list(db.scalars(
+        select(Submission).where(and_(
+            Submission.session_id.in_(session_ids),
+            Submission.status == "COMPLETED",
+            Submission.score.isnot(None),
+        )).order_by(Submission.created_at, Submission.id)
+    ).all())
 
 
 def exam_sessions_by_participation(db: Session, participation_ids: List[uuid.UUID]) -> Dict[uuid.UUID, List[CodingSession]]:

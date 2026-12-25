@@ -1,7 +1,7 @@
 # 40 — DECISIONS FOR OQ-16, OQ-26, OQ-27 (PHASE 14) PROPOSAL
 
 > **Module:** Practice points (REQ-STU-004), production judge isolation, exam duration semantics
-> **Status:** APPROVED 2026-10-29 (Q1–Q5 as recommended; see PROJECT_PROVENANCE_LOG.md) — LOCKED 2026-10-29 (`phase-14-open-questions-locked`)
+> **Status:** Historical approval LOCKED 2026-10-29 (`phase-14-open-questions-locked`); OQ-27 was superseded by the project owner on 2026-12-19 (see current rule below and PROJECT_PROVENANCE_LOG.md).
 > **Date:** 2026-10-29
 > **Parent Baseline:** `phase-13-backend-complete-locked` (`409cd97`)
 > **Proposed Branch:** `phase14`
@@ -64,9 +64,9 @@ Code impact of A is small: a `JUDGE_CONTAINER_RUNTIME` setting passed to contain
 
 | Option | Deadline per student | Notes |
 |---|---|---|
-| **A** | **`min(started_at + duration, end_time)`; null = window only** | **Implemented and tested in Phase 12 (docs/38 D7). Late starters get less time; nobody works past `end_time`.** |
+| **A** | `min(started_at + duration, end_time)`; null = window only | Implemented in Phase 12; superseded 2026-12-19 by the project owner's decision to use the teacher-configured window only. |
 | B | `started_at + duration` even past `end_time` (so `end_time` = last moment to *start*) | Every student gets the full duration. The exam ENDS later than `end_time`, which changes the scheduler, D14 timing and the meaning of `end_time` in REQ-EXAM-002/003. |
-| C | Informational only; the window is the only limit | Simplest. The field exists but does nothing. |
+| **C** | **Informational only; the teacher-configured window is the only limit** | **Current rule (owner update 2026-12-19): `end_time` controls access; the derived duration does not expire a participant early.** |
 
 ---
 
@@ -91,6 +91,8 @@ Tests: points awarded once, not for exams, not for WRONG_ANSWER, not for SYSTEM_
 | **Q3** | Points reset | **Never** |
 | **Q4** | OQ-26 isolation: A / B / C / D | **A** (dedicated judge VM + gVisor + least-privilege DB role) |
 | **Q5** | OQ-27 meaning: A / B / C | **A** (confirm the Phase 12 behaviour) |
+
+OQ-27 update (2026-12-19): Q5's historical answer A is superseded. The current rule is C: `duration_minutes` is derived display information; only the teacher-configured exam `end_time` controls student access and work.
 
 ---
 

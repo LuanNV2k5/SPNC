@@ -1,6 +1,6 @@
 # 38 — MUST REQUIREMENT GAP CLOSURE (PHASE 12) SPECIFICATION
 
-> **Module:** Class invite codes, problem bank completeness and locks, exam edit lock and per-student duration, post-deadline ingest cutoff, run/first-code trace facts (Phase 12)
+> **Module:** Class invite codes, problem bank completeness and locks, exam edit lock and duration display, post-deadline ingest cutoff, run/first-code trace facts (Phase 12)
 > **Status:** APPROVED 2026-10-29 (all §7 recommendations; see PROJECT_PROVENANCE_LOG.md) — LOCKED 2026-10-29 (`phase-12-must-gaps-locked`)
 > **Date:** 2026-10-29
 > **Parent Baseline:** `phase11` @ `dfa16c6` (Phases 10 and 11 implemented, locks pending)
@@ -26,7 +26,7 @@ Out of scope: REQ-USER-007 (SHOULD, admin-configurable idle threshold), REQ-TRAC
 | G3 | REQ-PROB-006: problem bank filter by difficulty / language / visibility | `GET /problems` paginates only | Missing filters |
 | G4 | REQ-PROB-004: problem not editable while in an exam SCHEDULED/ONGOING; editable when DRAFT/ENDED/CANCELLED | `PATCH /problems/{id}` has no exam check. Test-case edits are blocked only while ONGOING (Phase 10A). | Missing / partial |
 | G5 | REQ-PROB-005: problem cannot be deleted while in an exam SCHEDULED/ONGOING | No delete endpoint. Sessions/submissions reference problems with `ON DELETE RESTRICT`. | Missing |
-| G6 | REQ-EXAM-006: exam not editable when ONGOING; "chỉ cho sửa khi DRAFT" | `PATCH /exams/{id}`, attach/detach problem, assign/unassign class accept any status | Missing |
+| G6 | REQ-EXAM-006: exam configuration is locked after publication, except attaching problems to a PRACTICE exam before it ends | `PATCH /exams/{id}`, detach problem, assign/unassign class accept any status | Missing |
 | G7 | REQ-EXAM-001: exam has `duration_minutes` | No column. Semantics are not defined in docs 01/02/03. | Missing + undefined (§7 D7) |
 | G8 | REQ-EXAM-012 / REQ-TRACE-006 (deadline enforced server-side): after `end_time` an exam session still accepts trace events, snapshots, runs and scratchpad writes until the scheduler finalizes it | docs/36 §10.9 | Missing cutoff |
 | G9 | REQ-TRACE-011: a Run records `RUN_EXECUTED` with `code_snapshot_id, input_used, output, result, error_message, execution_time_ms` | The Run row holds all of these; no server trace event; the teacher timeline does not show runs | Partial (§7 D9) |
@@ -52,7 +52,7 @@ Server-authored events can only be appended when the client stops writing (submi
 ### 12B — Exams
 | Item | Detail |
 |---|---|
-| Edit lock (G6) | PATCH exam, attach/detach problem, assign/unassign class → 409 `EXAM_NOT_EDITABLE` unless the exam is DRAFT. Sole exception: `allow_view_result_after` may change in any status except CANCELLED (D14 needs it after ENDED) (D6). |
+| Edit lock (G6) | PATCH exam, detach problem, assign/unassign class → 409 `EXAM_NOT_EDITABLE` unless the exam is DRAFT. Attaching a problem is also allowed for a PRACTICE exam in SCHEDULED/ONGOING status until `end_time`; EXAM-mode problem sets remain locked after DRAFT. Sole exception: `allow_view_result_after` may change in any status except CANCELLED (D14 needs it after ENDED) (D6). |
 | Duration (G7) | `exams.duration_minutes` per D7. |
 | Ingest cutoff (G8) | For exam sessions, trace batch, snapshot create, run create and scratchpad save → 403 `EXAM_ENDED` once the server clock passes the participant's deadline (D7/D8). Practice sessions are unaffected. Session end and the timeout finalization are unaffected. |
 
@@ -76,7 +76,7 @@ Server-authored events can only be appended when the client stops writing (submi
 ## 5. Invariants
 1. Invite codes are unique and never returned to students.
 2. A problem attached to a SCHEDULED/ONGOING exam never changes (statement, limits, test cases) and is never deleted.
-3. A non-DRAFT exam's schedule, problems and classes never change.
+3. A non-DRAFT exam's schedule, detached problems and classes never change. Teachers may attach new problems to an unended PRACTICE exam.
 4. No client data is accepted for an exam session after the participant's deadline (server clock).
 5. Trace `sequence_number` stays client-owned while a session is open; server-authored events are only appended at submit/end.
 6. Deleting a problem never removes history (sessions, runs, submissions, trace).
@@ -109,7 +109,7 @@ Server-authored events can only be appended when the client stops writing (submi
 | **D4** | Problem lock scope | (a) problem fields **and** test cases locked in SCHEDULED and ONGOING exams (extends Phase 10A's ONGOING-only test-case lock); (b) problem fields only | **(a)**. A published exam was validated against its test cases (docs/36 publish rule); changing them afterwards breaks that check. Changes Phase 10A behaviour. |
 | **D5** | Problem delete | (a) soft delete (`deleted_at`): hidden from banks/practice lists, no new sessions or exam attachment, existing history intact; (b) hard delete only when never used, else 409 | **(a)**. History is evidence and FKs are RESTRICT. |
 | **D6** | Exam edit lock | (a) DRAFT-only per REQ-EXAM-006 AC; `allow_view_result_after` editable in any status except CANCELLED; (b) also allow edits while SCHEDULED | **(a)**. Follows the AC; a teacher can still cancel a SCHEDULED exam and recreate it. |
-| **D7** | Meaning of `duration_minutes` (not defined in docs 01–03) | (a) optional per-student limit: deadline = `min(participation.started_at + duration, end_time)`; null = no per-student limit; enforced by the access rule, the ingest cutoff and the timeout finalization (a participant past their deadline is finalized on the next scheduler tick, auto-submit rules unchanged); validated `duration ≤ end_time − start_time`; (b) store only, no enforcement, and open an OQ | **(a)**, recorded as OQ-27 current assumption. It is the usual meaning of an exam duration and reuses the Phase 10B machinery. |
+| **D7** | Meaning of `duration_minutes` (not defined in docs 01–03) | (a) optional per-student limit; (b) descriptive window length only; participation and writes follow teacher-configured `start_time`/`end_time` | **(b), updated 2026-12-19 by project owner.** `duration_minutes` is derived from the teacher's window and does not expire a participant early. Only `end_time` stops access, writes and submissions; the end-of-exam scheduler handles active sessions. Previously expired participants may resume if the teacher's exam window is still open. |
 | **D8** | Post-deadline ingest | (a) reject with 403 `EXAM_ENDED` (client data after the deadline is never stored); (b) accept and flag | **(a)**. Server clock authoritative (REQ-TRACE-006, REQ-EXAM-012). |
 | **D9** | REQ-TRACE-011 `RUN_EXECUTED` | (a) DCR: the `Run` row is the RUN_EXECUTED record (it holds every required field and references the snapshot); the client's `RUN_REQUESTED` event stays the meaningful event; the teacher timeline gains a `runs` list (snapshot id, input, output, verdict, error, time); (b) server appends a trace event on run completion, which needs a separate server sequence space (schema change) because the session may still be open or already ended | **(a)**. Meets the AC's data without breaking sequence ownership or the "SESSION_ENDED is last" invariant. |
 | **D10** | REQ-TRACE-002 `FIRST_CODE_INPUT` | (a) DCR: the server records `coding_sessions.first_code_at` (server clock) at the first ingested `EDITOR_CHANGED`, once; exposed in session and timeline responses; FAST_FIRST_CODE keeps its evidence; (b) server-authored event (same collision problem as D9 b) | **(a)**. "Once per session" is enforced by the column. |
@@ -126,16 +126,16 @@ Approval is recorded in `docs/PROJECT_PROVENANCE_LOG.md` with DCRs for D4 (Phase
 |---|---|---|
 | Approval | `8ac2904` | PROJECT_PROVENANCE_LOG (spec approval; DCRs SPNC_PROBLEM_LOCK_SCOPE, SPNC_RUN_EXECUTED_RECORD, SPNC_FIRST_CODE_FACT, SPNC_RESERVED_SUBMISSION_EVENT), OPEN_QUESTIONS (OQ-27) |
 | 12A | `b56f527` | migration `d7f3b1c2e845`; `models/class_org.py` (`invite_code`, generator), `models/problem.py` (statement fields, `difficulty`, `deleted_at`); `services/problem_guard.py`; academic service/repo/endpoints (join, rotate, filters, soft delete); `services/testcase.py` (lock via the guard) |
-| 12B | `6aeae89` | migration `e8a4c2d5f901`; `exams.duration_minutes`; `services/exam_access.py` (`participant_deadline`, `assert_participant_open`, `assert_session_writable`); trace/run services (cutoff); academic service (edit lock, duration validation); `services/exam_lifecycle.py` (participant deadline in finalize/timeout, overdue sweep) |
+| 12B | `6aeae89` | migration `e8a4c2d5f901`; `exams.duration_minutes`; `services/exam_access.py` (`participant_deadline`, `assert_participant_open`, `assert_session_writable`); trace/run services (cutoff); academic service (edit lock, duration validation); `services/exam_lifecycle.py` (participant deadline in finalize/timeout, overdue sweep; superseded by D7 update) |
 | 12C | `525cc59` | `services/trace.py` (reserved set, `first_code_at`), `repositories/trace.py` (`mark_first_code`), observation timeline `runs` + `first_code_at`, `SessionResponse.first_code_at` |
 
 ### 8.2 Behaviour Notes
 - **Invite codes:** 8 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`; entry is case-insensitive. `ClassResponse` (owner endpoints) carries `invite_code`; `GET /my/classes` uses `StudentClassResponse` without it. Existing classes got codes in the migration. Errors: 404 `INVITE_CODE_INVALID`, 403 `CLASS_NOT_ACTIVE`, 409 `ALREADY_ENROLLED`.
 - **Problem lock:** status-based (SCHEDULED/ONGOING), 409 `PROBLEM_IN_ACTIVE_EXAM` for problem PATCH/DELETE and every test-case write. Replaces Phase 10A's time-window check and `PROBLEM_IN_ONGOING_EXAM`.
 - **Soft delete:** `DELETE /problems/{id}` → 204, sets `deleted_at`. Hidden from the owner bank and public bank; 404 for students and other teachers, for practice start, exam attach, class publication, problem PATCH and test-case writes. The owner can still read it (`deleted_at` in the response). Sessions, submissions and trace are untouched.
-- **Exam edit lock:** non-DRAFT exams refuse PATCH (except a body with only `allow_view_result_after`), attach/detach problem and assign/unassign class with 409 `EXAM_NOT_EDITABLE`. `allow_view_result_after` alone is refused only for CANCELLED.
-- **Duration:** `duration_minutes` > 0 and ≤ the window (422 `EXAM_DURATION_TOO_LONG`). The participant deadline applies to exam-session start, submit, finalize, trace batch, snapshot, run and scratchpad (403 `EXAM_ENDED`). The scheduler finalizes participants past their own deadline in ONGOING exams, using only snapshots received before that deadline.
-- **Cutoff without duration:** the deadline is `end_time`; an exam session also refuses writes once the exam is ENDED or CANCELLED.
+- **Exam edit lock:** non-DRAFT exams refuse PATCH (except a body with only `allow_view_result_after`), detach problem and assign/unassign class with 409 `EXAM_NOT_EDITABLE`. Attaching a problem is allowed for an unended PRACTICE exam in SCHEDULED/ONGOING status; EXAM-mode problem sets remain locked. `allow_view_result_after` alone is refused only for CANCELLED.
+- **Duration:** `duration_minutes` is derived from the teacher's start/end window for display. Student access and writes stay available until `end_time`; the scheduler finalizes active sessions at the exam end, using only snapshots received before that time.
+- **Deadline:** access and writes follow the teacher-configured `start_time` and `end_time`; an exam session also refuses writes once the exam is ENDED or CANCELLED.
 - **First code:** `coding_sessions.first_code_at` is set from the server clock when a batch first inserts an `EDITOR_CHANGED`, with a conditional update (only while NULL); retries do not move it. Exposed in session responses and the teacher timeline. Existing sessions keep NULL.
 - **Runs in timeline:** `GET …/sessions/{id}/timeline` adds `runs` (all runs of the session, oldest first, same shape as the teacher run list).
 - **Reserved types:** `SESSION_ENDED` and `SUBMISSION_CREATED` in a client batch → 422 `TRACE_EVENT_TYPE_RESERVED`, whole batch refused.
@@ -157,4 +157,4 @@ Approval is recorded in `docs/PROJECT_PROVENANCE_LOG.md` with DCRs for D4 (Phase
 
 ### 8.5 Known Limitations
 - The two new migrations were also verified up/down/up on an empty database.
-- REQ-USER-007, REQ-TRACE-013 (SHOULD) and REQ-STU-004 (OQ-16) remain out of scope. OQ-27 records the `duration_minutes` assumption.
+- REQ-USER-007, REQ-TRACE-013 (SHOULD) and REQ-STU-004 (OQ-16) remain out of scope. OQ-27's original per-student timer assumption is superseded by D7's 2026-12-19 update.

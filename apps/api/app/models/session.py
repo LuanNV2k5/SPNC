@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from sqlalchemy import String, Boolean, ForeignKey, Integer, UniqueConstraint, CheckConstraint, DateTime, Index, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 
 from app.db.base import Base, TimestampMixin
 
@@ -31,6 +31,8 @@ class CodingSession(Base, TimestampMixin):
     is_exam_context: Mapped[bool] = mapped_column(Boolean, default=False)
     exam_participation_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("exam_participations.id", ondelete="RESTRICT"), nullable=True, index=True)
     practice_attempt_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("practice_attempts.id", ondelete="RESTRICT"), nullable=True, index=True)
+    assignment_class_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("classes.id", ondelete="SET NULL"), nullable=True, index=True)
+    focus_events: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
 
     status: Mapped[SessionStatus] = mapped_column(String(20), default=SessionStatus.ACTIVE, index=True)
     termination_source: Mapped[Optional[TerminationSource]] = mapped_column(String(50), nullable=True)

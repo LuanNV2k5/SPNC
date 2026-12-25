@@ -10,12 +10,13 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Mapping, Optional
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import metrics
 from app.models.exam import Exam, ExamParticipation, ExamStatus, ParticipationStatus
-from app.models.problem import Problem
-from app.models.run_submit import RunStatus, RunVerdict, Submission, SubmissionSource
+from app.models.problem import Problem, ProblemClassPublication
+from app.models.run_submit import Run, RunStatus, RunVerdict, Submission, SubmissionSource
 from app.models.session import SessionStatus, TerminationSource
 from app.models.trace import CodeSnapshot, TraceEvent, TraceEventType
 from app.models.user import User
@@ -103,7 +104,12 @@ def create_submission(db: Session, student: User, session_id: uuid.UUID, snapsho
         raise HTTPException(status_code=403, detail=_error("SUBMISSION_SESSION_NOT_ACTIVE", "Session is not active"))
 
     problem = db.get(Problem, session.problem_id)
-    if problem and problem.require_io_explanation and (
+    exam_requires_io = False
+    if session.is_exam_context and session.exam_participation_id:
+        participation = db.get(ExamParticipation, session.exam_participation_id)
+        exam_for_io = db.get(Exam, participation.exam_id) if participation else None
+        exam_requires_io = bool(exam_for_io and exam_for_io.require_io_explanation)
+    if (problem and problem.require_io_explanation or exam_requires_io) and (
         not session.student_input_description.strip()
         or not session.student_output_description.strip()
     ):
@@ -116,6 +122,17 @@ def create_submission(db: Session, student: User, session_id: uuid.UUID, snapsho
         raise HTTPException(status_code=403, detail=_error("SUBMISSION_SNAPSHOT_INVALID", "Snapshot does not belong to this session"))
 
     exam_id = _check_exam_window(db, session.exam_participation_id) if session.is_exam_context else None
+
+    if not session.is_exam_context and session.assignment_class_id:
+        from app.services.class_assignments import session_publication
+        publication = session_publication(db, session)
+        if publication.due_at and datetime.now(timezone.utc) >= publication.due_at:
+            raise HTTPException(status_code=403, detail=_error("ASSIGNMENT_CLOSED", "The submission deadline has passed"))
+        latest_run = db.scalar(select(Run).where(Run.session_id == session.id).order_by(Run.created_at.desc()).limit(1))
+        if not publication.allow_submit_without_run and latest_run is None:
+            raise HTTPException(status_code=409, detail=_error("RUN_REQUIRED", "Run the program before submitting"))
+        if not publication.allow_failed_submission and latest_run is not None and latest_run.verdict != RunVerdict.ACCEPTED.value:
+            raise HTTPException(status_code=409, detail=_error("FAILED_RUN_NOT_SUBMITTABLE", "The latest run must pass all tests before submitting"))
 
     if submission_repo.count_test_cases(db, session.problem_id) == 0:
         raise HTTPException(status_code=422, detail=_error("PROBLEM_HAS_NO_TEST_CASES", "Problem has no test cases to judge against"))
@@ -186,6 +203,13 @@ def judge_submission(db: Session, submission_id: uuid.UUID, adapters: Optional[M
             score_base = submission_repo.exam_max_score(db, submission.exam_id, submission.problem_id)
             if score_base is None:
                 return _fail(db, submission_id, generation, "Problem is no longer part of the exam")
+        elif submission.session.assignment_class_id:
+            publication = db.scalar(select(ProblemClassPublication).where(
+                ProblemClassPublication.class_id == submission.session.assignment_class_id,
+                ProblemClassPublication.problem_id == submission.problem_id))
+            if not publication:
+                return _fail(db, submission_id, generation, "Class assignment is no longer available")
+            score_base = publication.points_possible
         else:
             score_base = PRACTICE_SCORE_BASE
 

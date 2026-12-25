@@ -317,7 +317,8 @@ Mỗi OQ gồm:
 ### OQ-27 — RESOLVED (2026-10-29, docs/40 Q5)
 
 **Question:** What does `Exam.duration_minutes` mean (REQ-EXAM-001; not defined in docs 01–03)?
-**Decision:** Optional per-student limit; deadline = `min(participation.started_at + duration_minutes, end_time)`; null = no per-student limit. (confirms docs/38 D7).
+**Original decision (superseded 2026-12-19):** Optional per-student limit; deadline = `min(participation.started_at + duration_minutes, end_time)`.
+**Current decision:** The teacher-configured exam window is authoritative. `duration_minutes` is derived from start and end for display only; the participant may enter and keep working until `end_time`. If the teacher extends the open exam, a prior duration-based `EXPIRED` participation can resume.
 **Owner:** Product Owner | **Status:** RESOLVED
 
 ---
@@ -345,7 +346,7 @@ Mỗi OQ gồm:
 | OQ-25 | Forgot password | RESOLVED — OUT_OF_SCOPE V1 |
 | OQ-16 | Points mechanism | RESOLVED — practice-only, once per problem, by difficulty, no leaderboard (docs/40) |
 | OQ-26 | Production judge isolation | RESOLVED — dedicated judge VM + gVisor + least-privilege DB role (docs/40) |
-| OQ-27 | `duration_minutes` meaning | RESOLVED — min(started_at + duration, end_time) (docs/40) |
+| OQ-27 | `duration_minutes` meaning | RESOLVED — teacher-configured `end_time` only; duration is descriptive (owner update 2026-12-19) |
 | OQ-01 | Practice: each open creates a new session; a practice session with no trace acti | RESOLVED (docs/41) |
 | OQ-02 | Per username + client IP: 5 failed logins within 15 minutes → 429 LOGIN_RATE_LIM | RESOLVED (docs/41) |
 | OQ-03 | OUT_OF_SCOPE V1 | RESOLVED (docs/41) |

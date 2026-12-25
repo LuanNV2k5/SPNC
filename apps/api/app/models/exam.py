@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from sqlalchemy import String, Boolean, ForeignKey, Integer, UniqueConstraint, CheckConstraint, DateTime, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 
 from app.db.base import Base, TimestampMixin
 
@@ -40,11 +40,17 @@ class Exam(Base, TimestampMixin):
     # Materialized status for quick query, but Authorization must use start_time/end_time
     status: Mapped[ExamStatus] = mapped_column(String(20), default=ExamStatus.DRAFT, index=True)
 
-    # REQ-EXAM-001; docs/38 D7: per-student limit, deadline = min(started_at + duration, end_time)
+    # Display/configuration duration derived from the teacher's start_time/end_time window; not a per-student timer.
     duration_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     # D14: students see exam results only after ENDED and when this is set
     allow_view_result_after: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    mode: Mapped[str] = mapped_column(String(16), default="EXAM", server_default="EXAM", nullable=False)
+    ai_assistance_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    fullscreen_required: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    observe_focus_events: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    require_io_explanation: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    prevent_paste: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     # REQ-EXAM-010 cancellation metadata
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL", name="fk_exams_cancelled_by"), nullable=True)
@@ -59,6 +65,8 @@ class Exam(Base, TimestampMixin):
 
     __table_args__ = (
         CheckConstraint('end_time > start_time', name='ck_exam_time_valid'),
+        CheckConstraint("mode IN ('PRACTICE', 'EXAM')", name='ck_exam_mode_valid'),
+        CheckConstraint("mode = 'PRACTICE' OR ai_assistance_enabled = false", name='ck_exam_ai_practice_only'),
         CheckConstraint("status IN ('DRAFT', 'SCHEDULED', 'ONGOING', 'ENDED', 'CANCELLED')", name='status_valid'),
     )
 
@@ -102,6 +110,7 @@ class ExamParticipation(Base, TimestampMixin):
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
 
     status: Mapped[ParticipationStatus] = mapped_column(String(20), default=ParticipationStatus.NOT_STARTED, index=True)
+    focus_events: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]", nullable=False)
     total_score: Mapped[int] = mapped_column(Integer, default=0)
 
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -7,6 +7,7 @@ from .session import CodingSession, SessionStatus, TerminationSource, PracticeAt
 from .trace import TraceEvent, TraceEventType, CodeSnapshot, SnapshotReason
 from .run_submit import Run, RunStatus, RunVerdict, Submission, SubmissionSource
 from .observation import AttentionSignal, SignalType, SignalStatus, TeacherAnnotation, PointTransaction, TraceSignalOutbox
+from .ai_tutor import AIChatExchange
 
 # Ensure all models are loaded before Alembic reads Base.metadata
 __all__ = [
@@ -20,4 +21,5 @@ __all__ = [
     "Run", "RunStatus", "RunVerdict", "Submission", "SubmissionSource",
     "AttentionSignal", "SignalType", "SignalStatus", "TeacherAnnotation", "PointTransaction",
     "TraceSignalOutbox",
+    "AIChatExchange",
 ]

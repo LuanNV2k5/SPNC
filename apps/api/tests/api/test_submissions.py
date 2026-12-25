@@ -373,7 +373,7 @@ def test_judge_missing_snapshot_content_never_fabricates_code(db, world):
 # ---------------------------------------------------------------------------
 # Exam context — window, max_score, D5 total, D14 visibility
 # ---------------------------------------------------------------------------
-def test_exam_submission_scores_on_max_score_updates_best_total_and_hides_result(db, world):
+def test_exam_submission_scores_on_max_score_updates_latest_total_and_hides_result(db, world):
     w = world
     eid, part_id, sid = _exam_session(w, max_score=50)
     r = _submit(w["h_s"], sid, _snapshot(w["h_s"], sid, "WRONG\n"))
@@ -381,7 +381,7 @@ def test_exam_submission_scores_on_max_score_updates_best_total_and_hides_result
     first = r.json()["id"]
     assert _judge(first) is True
 
-    # D2: a new session for the next attempt; best score wins (D5)
+    # D2: a new session for the next attempt; the latest judged score wins (D5)
     sid2 = client.post(f"/api/v1/my/exam-sessions?participation_id={part_id}", json={"problem_id": w["pid"], "language": "PYTHON3"},
                        headers=w["h_s"]).json()["id"]
     second = _submit(w["h_s"], sid2, _snapshot(w["h_s"], sid2, "SUM\n")).json()["id"]
@@ -394,7 +394,7 @@ def test_exam_submission_scores_on_max_score_updates_best_total_and_hides_result
     third = _submit(w["h_s"], sid3, _snapshot(w["h_s"], sid3, "WRONG\n")).json()["id"]
     assert _judge(third) is True
     db.expire_all()
-    assert db.get(ExamParticipation, uuid.UUID(part_id)).total_score == 50
+    assert db.get(ExamParticipation, uuid.UUID(part_id)).total_score == 0
 
     # D14: hidden while the exam is not ENDED (visibility after ENDED: test_exam_lifecycle.py)
     body = client.get(f"/api/v1/my/submissions/{second}", headers=w["h_s"]).json()

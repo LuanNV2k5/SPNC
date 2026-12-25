@@ -24,8 +24,10 @@ from app.db.session import get_db
 from app.core.security import get_password_hash
 from app.models.user import User, AccountStatus
 from app.models.observation import AttentionSignal
-from app.models.run_submit import Run, RunStatus, RunVerdict
-from app.models.trace import CodeSnapshot
+from app.models.problem import ProblemTestCase
+from app.models.run_submit import Run, RunStatus, RunVerdict, Submission
+from app.models.session import CodingSession
+from app.models.trace import CodeSnapshot, TraceEvent, TraceEventType
 from alembic.config import Config
 from alembic import command
 
@@ -233,6 +235,30 @@ def test_student_role_cannot_use_observation_api(world):
     assert r.status_code == 403
 
 
+def test_student_io_description_trace_is_owner_only_and_length_limited(db, world):
+    w = world
+    now = datetime.now(timezone.utc).isoformat()
+    url = f"/api/v1/my/coding-sessions/{w['s1']}/trace-events/batch"
+    event = {"sequence_number": 1, "event_type": "STUDENT_IO_DESCRIPTION_SAVED", "client_timestamp": now,
+             "payload": {"input_description": "first version", "output_description": "first output"}}
+    accepted = client.post(url, json={"events": [event]}, headers=w["hs"])
+    assert accepted.status_code == 200, accepted.text
+    latest = {**event, "sequence_number": 2,
+              "payload": {"input_description": "revised input", "output_description": "revised output"}}
+    assert client.post(url, json={"events": [latest]}, headers=w["hs"]).status_code == 200
+    replay = client.get(_base(w) + "/timeline", headers=w["h1"]).json()
+    assert [e["payload"]["input_description"] for e in replay["events"] if e["event_type"] == "STUDENT_IO_DESCRIPTION_SAVED"] == ["first version", "revised input"]
+    db.expire_all()
+    session = db.get(CodingSession, uuid.UUID(w["s1"]))
+    assert session.student_input_description == "revised input"
+    assert session.student_output_description == "revised output"
+    other_headers = _auth("other_stu")
+    assert client.post(url, json={"events": [{**event, "sequence_number": 3}]}, headers=other_headers).status_code in (403, 404)
+    too_long = {**event, "sequence_number": 3,
+                "payload": {"input_description": "x" * 10_001, "output_description": ""}}
+    assert client.post(url, json={"events": [too_long]}, headers=w["hs"]).status_code == 422
+
+
 def test_student_not_in_class_forbidden(world):
     w = world
     r = client.get(f"/api/v1/classes/{w['c1']}/students/{w['other'].id}/sessions", headers=w["h1"])
@@ -293,6 +319,69 @@ def test_teacher_reads_runs_through_class_scoped_endpoint(db, world):
     assert r.json()["total"] == 1
     assert r.json()["items"][0]["id"] == str(run.id)
     assert r.json()["items"][0]["verdict"] == "RUNTIME_ERROR"
+
+
+def test_teacher_submission_detail_includes_code_description_and_safe_case_io(db, world, monkeypatch):
+    w = world
+    snapshot_id = _snapshot(w["hs"], w["s1"], "print('sample')")
+    sample = ProblemTestCase(problem_id=uuid.UUID(w["p1"]), order_index=1, input_data="sample input",
+                             expected_output="sample expected", is_hidden=False, score_weight=1)
+    hidden = ProblemTestCase(problem_id=uuid.UUID(w["p1"]), order_index=2, input_data="teacher-only input",
+                             expected_output="teacher-only expected", is_hidden=True, score_weight=1)
+    db.add_all([sample, hidden])
+    db.flush()
+    submission = Submission(
+        student_id=w["s"].id, problem_id=uuid.UUID(w["p1"]), session_id=uuid.UUID(w["s1"]),
+        snapshot_id=uuid.UUID(snapshot_id), status=RunStatus.COMPLETED.value,
+        verdict=RunVerdict.WRONG_ANSWER.value, score=50,
+        judge_result={"compile_error_message": None, "testcases": [
+            {"testcase_id": str(sample.id), "order_index": 1, "is_sample": True, "verdict": "ACCEPTED",
+             "passed": True, "execution_time_ms": 5, "memory_used_kb": 10, "input": "sample input",
+             "expected_output": "sample expected", "stdout": "sample actual", "stderr": ""},
+            {"testcase_id": str(hidden.id), "order_index": 2, "is_sample": False, "verdict": "WRONG_ANSWER",
+             "passed": False, "execution_time_ms": 7, "memory_used_kb": 12},
+        ]},
+    )
+    db.add(submission)
+    db.flush()
+    now = datetime.now(timezone.utc)
+    db.add_all([
+        TraceEvent(session_id=uuid.UUID(w["s1"]), sequence_number=1,
+                   event_type=TraceEventType.STUDENT_IO_DESCRIPTION_SAVED.value, canonical_fingerprint="desc-fp",
+                   client_timestamp=now, server_timestamp=now,
+                   payload={"input_description": "student input idea", "output_description": "student output idea"}),
+        TraceEvent(session_id=uuid.UUID(w["s1"]), sequence_number=2,
+                   event_type=TraceEventType.SUBMISSION_CREATED.value, canonical_fingerprint="submit-fp",
+                   client_timestamp=now, server_timestamp=now,
+                   payload={"submission_id": str(submission.id), "source": "SERVER"}),
+    ])
+    db.commit()
+
+    from app.services import teacher_submission
+    monkeypatch.setattr(teacher_submission.storage_adapter, "exists_code_snapshot", lambda _key: True)
+    monkeypatch.setattr(teacher_submission.storage_adapter, "download_code_snapshot", lambda _key: "print('sample')")
+    url = f"/api/v1/classes/{w['c1']}/students/{w['s'].id}/submissions/{submission.id}"
+    response = client.get(url, headers=w["h1"])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["source_code"] == "print('sample')" and body["code_available"] is True
+    assert body["input_description"] == "student input idea"
+    assert body["output_description"] == "student output idea"
+    assert body["description_saved_at"] is not None
+    sample_case, hidden_case = body["cases"]
+    assert sample_case["input"] == "sample input" and sample_case["expected_output"] == "sample expected"
+    assert sample_case["stdout"] == "sample actual"
+    assert hidden_case["input"] == "teacher-only input" and hidden_case["expected_output"] == "teacher-only expected"
+    assert hidden_case["stdout"] is None
+    assert "chưa lưu output thực tế" in hidden_case["actual_output_note"].lower()
+    student_result = client.get(f"/api/v1/my/submissions/{submission.id}", headers=w["hs"])
+    assert student_result.status_code == 200
+    assert "teacher-only input" not in str(student_result.json())
+
+    # Students (including another student), and teachers who do not own the class/session, cannot read it.
+    assert client.get(url, headers=w["hs"]).status_code == 403
+    assert client.get(f"/api/v1/classes/{w['c1']}/students/{w['other'].id}/submissions/{submission.id}", headers=w["h1"]).status_code == 403
+    assert client.get(f"/api/v1/classes/{w['c2']}/students/{w['s'].id}/submissions/{submission.id}", headers=w["h2"]).status_code == 404
 
 
 # ---------------------------------------------------------------------------

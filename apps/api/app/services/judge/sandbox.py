@@ -3,6 +3,7 @@ import os
 import base64
 import json
 from pathlib import Path
+import re
 
 import requests
 from typing import Dict, Any, Optional
@@ -17,6 +18,42 @@ class SandboxExecutionError(Exception):
 # Unprivileged identity of every sandbox container
 SANDBOX_UID = 1000
 SANDBOX_GID = 1000
+
+
+def validate_container_isolation(options: Dict[str, Any]) -> None:
+    """Fail closed if a grading container is given host or elevated access.
+
+    The only host bind allowed is the freshly-created, per-run scratch directory
+    under JUDGE_TEMP_DIR, mounted at /workspace. Persistent build artifacts use
+    Docker named volumes. Student input cannot supply any of these Docker options.
+    """
+    if options.get("privileged", False) is not False:
+        raise SandboxExecutionError("Privileged grading containers are forbidden")
+    if options.get("network_disabled") is not True or options.get("network_mode") is not None:
+        raise SandboxExecutionError("Grading containers must use an isolated network")
+    for key in ("pid_mode", "ipc_mode", "uts_mode", "cgroupns", "devices", "device_requests",
+                "volumes_from", "cap_add"):
+        value = options.get(key)
+        if value and (key in {"devices", "device_requests", "volumes_from", "cap_add"}
+                      or str(value).lower() == "host"):
+            raise SandboxExecutionError(f"Unsafe Docker option is forbidden: {key}")
+
+    scratch_root = Path(settings.JUDGE_TEMP_DIR).resolve()
+    for source, mount in (options.get("volumes") or {}).items():
+        destination = mount.get("bind") if isinstance(mount, dict) else None
+        if destination not in {"/workspace", "/build"}:
+            raise SandboxExecutionError("Grading volume destination is not allowed")
+        windows_absolute = bool(re.match(r"^[A-Za-z]:[\\/]", source))
+        source_path = Path(source)
+        if source_path.is_absolute() or windows_absolute:
+            if destination != "/workspace":
+                raise SandboxExecutionError("Host binds are allowed only for a run workspace")
+            try:
+                source_path.resolve().relative_to(scratch_root)
+            except ValueError as error:
+                raise SandboxExecutionError("Host bind is outside the judge scratch directory") from error
+        elif not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", source):
+            raise SandboxExecutionError("Only named Docker volumes are allowed")
 
 
 def prepare_workspace(path: str) -> None:
@@ -69,7 +106,7 @@ class Sandbox:
         runtime_opts = {"runtime": settings.JUDGE_CONTAINER_RUNTIME} if settings.JUDGE_CONTAINER_RUNTIME else {}
         try:
             # Create container explicitly to control limits and networking
-            container = self.client.containers.create(
+            create_options = dict(
                 **runtime_opts,
                 image=image,
                 command=["python3", "-I", "-c", MONITOR, str(budget), str(capacity), *command],
@@ -79,6 +116,13 @@ class Sandbox:
                 working_dir=workdir,
                 volumes=volumes,
                 network_disabled=True,
+                privileged=False,
+                # Defense in depth for untrusted student code: only the per-run workspace /
+                # build volume is writable; no capabilities or privilege escalation.
+                read_only=True,
+                cap_drop=["ALL"],
+                security_opt=["no-new-privileges:true"],
+                tmpfs={"/tmp": "rw,noexec,nosuid,size=64m,uid=1000,gid=1000"},
                 mem_limit=f"{memory_mb}m",
                 memswap_limit=f"{memory_mb}m",
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
@@ -87,6 +131,8 @@ class Sandbox:
                 user=f"{SANDBOX_UID}:{SANDBOX_GID}",
                 detach=True,
             )
+            validate_container_isolation(create_options)
+            container = self.client.containers.create(**create_options)
             container.start()
             try:
                 # The monitor enforces the problem limit. Allow Docker time to report completion.
@@ -138,13 +184,14 @@ class Sandbox:
         container = None
         try:
             runtime_opts = {"runtime": settings.JUDGE_CONTAINER_RUNTIME} if settings.JUDGE_CONTAINER_RUNTIME else {}
-            container = self.client.containers.create(
+            create_options = dict(
                 **runtime_opts,
                 image="gcc:12",
                 command=["sh", "-c", "chmod 0777 /build"],
                 volumes={volume.name: {"bind": "/build", "mode": "rw"}},
                 working_dir="/",
                 network_disabled=True,
+                privileged=False,
                 mem_limit=f"{settings.JUDGE_MEMORY_LIMIT_MB}m",
                 memswap_limit=f"{settings.JUDGE_MEMORY_LIMIT_MB}m",
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
@@ -153,6 +200,8 @@ class Sandbox:
                 user="0:0",
                 detach=True,
             )
+            validate_container_isolation(create_options)
+            container = self.client.containers.create(**create_options)
             container.start()
             result = container.wait(timeout=settings.JUDGE_WALL_TIME_LIMIT_SECONDS)
             if result.get("StatusCode") != 0:

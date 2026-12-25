@@ -22,6 +22,7 @@ from app.api.deps import require_teacher, require_student, get_current_user
 from app.db.session import get_db
 from app.models.user import User
 from app.services import academic as svc
+from app.services.practice_focus import PracticeFocusBatch
 from app.schemas.academic import (
     # Class
     ClassCreateRequest, ClassUpdateRequest, ClassResponse, ClassListResponse,
@@ -31,6 +32,7 @@ from app.schemas.academic import (
     # Problem
     ProblemCreateRequest, ProblemUpdateRequest, ProblemResponse, ProblemListResponse,
     PublishToCLassRequest, PublicationResponse, PublicationListResponse,
+    ClassAssignmentSettingsUpdate, ClassAssignmentSettingsResponse, ClassAssignmentProgressResponse, ClassAssignmentListResponse,
     # Exam
     ExamCreateRequest, ExamUpdateRequest, ExamResponse, ExamListResponse,
     AttachProblemRequest, ExamProblemResponse,
@@ -44,8 +46,46 @@ from app.schemas.academic import (
     # Submission
     SubmissionResponse, SubmissionListResponse,
 )
+from app.schemas.ai_tutor import AIChatAskRequest, AIChatExchangeResponse, AIChatHistoryResponse
 
 router = APIRouter()
+
+
+@router.get("/classes/{class_id}/assignments", response_model=ClassAssignmentListResponse,
+            tags=["assignments"], summary="List published practice assignments with class progress")
+def class_assignments(class_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(require_teacher)):
+    from app.services.class_assignments import list_progress
+    return list_progress(db, current_user, class_id)
+
+
+@router.get("/classes/{class_id}/assignments/{problem_id}/settings",
+            response_model=ClassAssignmentSettingsResponse, tags=["assignments"],
+            summary="Read settings for a published class assignment")
+def get_class_assignment_settings(class_id: uuid.UUID, problem_id: uuid.UUID,
+                                 db: Session = Depends(get_db), current_user: User = Depends(require_teacher)):
+    from app.services.class_assignments import settings
+    return settings(db, current_user, class_id, problem_id)
+
+
+@router.get("/classes/{class_id}/assignments/{problem_id}/progress",
+            response_model=ClassAssignmentProgressResponse, tags=["assignments"],
+            summary="Teacher view of one published assignment's class progress")
+def class_assignment_progress(class_id: uuid.UUID, problem_id: uuid.UUID,
+                              db: Session = Depends(get_db), current_user: User = Depends(require_teacher)):
+    from app.services.class_assignments import progress
+    return progress(db, current_user, class_id, problem_id)
+
+
+@router.patch("/classes/{class_id}/assignments/{problem_id}/settings",
+              response_model=ClassAssignmentSettingsResponse, tags=["assignments"],
+              summary="Update settings for a published class assignment")
+def update_class_assignment_settings(class_id: uuid.UUID, problem_id: uuid.UUID,
+                                     req: ClassAssignmentSettingsUpdate,
+                                     db: Session = Depends(get_db), current_user: User = Depends(require_teacher)):
+    from app.services.class_assignments import update_settings
+    result = update_settings(db, current_user, class_id, problem_id, req)
+    db.commit()
+    return result
 
 def _paginate(page: int, size: int):
     page = max(page, 1)
@@ -476,6 +516,21 @@ def update_exam(
     return e
 
 
+@router.delete(
+    "/exams/{exam_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["exams"],
+    summary="Delete an unused draft exam (Teacher owner only)",
+)
+def delete_exam(
+    exam_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_teacher),
+):
+    svc.delete_draft_exam(db, owner=current_user, exam_id=exam_id)
+    db.commit()
+
+
 @router.post(
     "/exams/{exam_id}/problems",
     response_model=ExamProblemResponse,
@@ -799,6 +854,26 @@ def end_exam_session(
     return s
 
 
+@router.get("/my/exam-sessions/{session_id}/ai-chat", response_model=AIChatHistoryResponse,
+            tags=["student-ai"], summary="Read the student's AI hint history for an allowed practice exam session")
+def ai_chat_history(session_id: uuid.UUID, db: Session = Depends(get_db),
+                    current_user: User = Depends(require_student)):
+    from app.services.ai_tutor import get_history
+    return {"items": get_history(db, current_user, session_id)}
+
+
+@router.post("/my/exam-sessions/{session_id}/ai-chat", response_model=AIChatExchangeResponse,
+             status_code=status.HTTP_201_CREATED, tags=["student-ai"],
+             summary="Ask the practice-only AI tutor for a hint; never sends code or hidden tests")
+def ai_chat_ask(session_id: uuid.UUID, req: AIChatAskRequest, db: Session = Depends(get_db),
+                current_user: User = Depends(require_student)):
+    from app.services.ai_tutor import ask
+    exchange = ask(db, current_user, session_id, req.question)
+    db.commit()
+    db.refresh(exchange)
+    return exchange
+
+
 # ============================================================
 # SUBMISSIONS  (Student — foundation; Judge is Phase 07)
 # ============================================================
@@ -832,3 +907,43 @@ def get_submission(
     current_user: User = Depends(require_student),
 ):
     return svc.get_submission(db, student=current_user, submission_id=submission_id)
+
+
+@router.get("/my/tasks", tags=["student"])
+def my_tasks(db: Session = Depends(get_db), current_user: User = Depends(require_student)):
+    from app.services.student_tasks import student_tasks
+    return student_tasks(db, current_user)
+
+
+@router.get("/my/classes/{class_id}/assignments/{problem_id}", response_model=ClassAssignmentSettingsResponse,
+            tags=["student"], summary="Get settings of an assignment in a student's class")
+def my_class_assignment_settings(class_id: uuid.UUID, problem_id: uuid.UUID,
+                                 db: Session = Depends(get_db), current_user: User = Depends(require_student)):
+    from app.services.class_assignments import student_settings
+    return student_settings(db, current_user, class_id, problem_id)
+
+
+@router.post("/my/practice/sessions/{session_id}/focus-events", tags=["student"],
+             summary="Record fullscreen and window-focus events for a published practice assignment")
+def record_practice_focus(session_id: uuid.UUID, body: PracticeFocusBatch,
+                          db: Session = Depends(get_db), current_user: User = Depends(require_student)):
+    from app.services.practice_focus import append_events
+    batch = PracticeFocusBatch.model_validate(body)
+    result = append_events(db, current_user, session_id, batch)
+    db.commit()
+    return result
+
+
+from app.services.exam_focus import FocusBatch, append_events, teacher_events
+
+@router.post("/my/exams/{exam_id}/focus-events", tags=["student"])
+def record_exam_focus(exam_id: uuid.UUID, body: FocusBatch,
+                      db: Session = Depends(get_db), current_user: User = Depends(require_student)):
+    result = append_events(db, current_user, exam_id, body)
+    db.commit()
+    return result
+
+@router.get("/exams/{exam_id}/focus-events", tags=["teacher"])
+def read_exam_focus(exam_id: uuid.UUID,
+                    db: Session = Depends(get_db), current_user: User = Depends(require_teacher)):
+    return teacher_events(db, current_user, exam_id)

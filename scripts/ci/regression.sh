@@ -40,6 +40,7 @@ tests/judge/test_queue.py spnc_phase07_judge_test
 tests/judge/test_adapters.py spnc_phase07_judge_test
 tests/judge/test_sandbox_security.py spnc_phase07_judge_test
 tests/judge/test_queue_fairness.py spnc_phase07_judge_test
+tests/judge/test_sandbox_hardening_config.py spnc_phase07_judge_test
 EOF
     ;;
     signals)
@@ -78,6 +79,8 @@ tests/api/test_phase17_observability.py spnc_phase10_submission_test
 tests/infra/test_backup.py spnc_phase10_submission_test
 tests/api/test_phase19_retention.py spnc_phase10_submission_test
 tests/api/test_phase20a_trace_contract.py spnc_phase10_submission_test
+tests/api/test_exam_focus.py spnc_phase10_submission_test
+tests/api/test_student_task_deadlines.py spnc_phase10_submission_test
 EOF
     ;;
     *) echo "unknown group: $1" >&2; return 1 ;;

@@ -256,6 +256,12 @@ def create_exam(
     end_time: datetime,
     allow_view_result_after: bool = False,
     duration_minutes: Optional[int] = None,
+    fullscreen_required: bool = True,
+    observe_focus_events: bool = True,
+    mode: str = "EXAM",
+    ai_assistance_enabled: bool = False,
+    require_io_explanation: bool = False,
+    prevent_paste: bool = False,
 ) -> Exam:
     exam = Exam(
         owner_id=owner_id,
@@ -266,6 +272,12 @@ def create_exam(
         status=ExamStatus.DRAFT.value,
         allow_view_result_after=allow_view_result_after,
         duration_minutes=duration_minutes,
+        fullscreen_required=fullscreen_required,
+        observe_focus_events=observe_focus_events,
+        mode=mode,
+        ai_assistance_enabled=ai_assistance_enabled,
+        require_io_explanation=require_io_explanation,
+        prevent_paste=prevent_paste,
     )
     db.add(exam)
     db.flush()
@@ -434,6 +446,7 @@ def create_practice_session(
     language: str,
     practice_attempt_id: uuid.UUID,
     idle_threshold_seconds: Optional[int] = None,
+    assignment_class_id: Optional[uuid.UUID] = None,
 ) -> CodingSession:
     s = CodingSession(
         student_id=student_id,
@@ -441,6 +454,7 @@ def create_practice_session(
         language=language,
         is_exam_context=False,
         practice_attempt_id=practice_attempt_id,
+        assignment_class_id=assignment_class_id,
         status=SessionStatus.ACTIVE.value,
         idle_threshold_seconds=idle_threshold_seconds,
     )
